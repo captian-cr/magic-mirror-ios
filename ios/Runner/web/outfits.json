@@ -1,0 +1,74 @@
+[
+ {
+  "name": "粉色学院装",
+  "prompt": "视频中人物衣服替换成参考图中衣服",
+  "reference": "https://cdn.22duck.cn/images/playground/clothx/clothx_image1.png?v=32&presetVersion=20261030",
+  "thumb": "https://cdn.22duck.cn/images/playground/clothx/clothx_image1.png?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+ },
+ {
+  "name": "黑领学院装",
+  "prompt": "视频中人物衣服替换成参考图中衣服",
+  "reference": "https://cdn.22duck.cn/images/playground/clothx/clothx_image2.png?v=32&presetVersion=20261030",
+  "thumb": "https://cdn.22duck.cn/images/playground/clothx/clothx_image2.png?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+ },
+ {
+  "name": "黑白先锋装",
+  "prompt": "视频中人物衣服替换成参考图中衣服",
+  "reference": "https://cdn.22duck.cn/images/playground/clothx/clothx_real_image3.png?v=32&presetVersion=20261030",
+  "thumb": "https://cdn.22duck.cn/images/playground/clothx/clothx_real_image3.png?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+ },
+ {
+  "name": "棕色文艺装",
+  "prompt": "视频中人物衣服替换成参考图中衣服",
+  "reference": "https://cdn.22duck.cn/images/playground/clothx/clothx_real_image4.png?v=32&presetVersion=20261030",
+  "thumb": "https://cdn.22duck.cn/images/playground/clothx/clothx_real_image4.png?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+ },
+ {
+  "name": "银白仙侠袍",
+  "prompt": "视频中人物衣服替换成参考图中衣服",
+  "reference": "https://cdn.22duck.cn/images/playground/clothx/clothx_image5.png?v=32&presetVersion=20261030",
+  "thumb": "https://cdn.22duck.cn/images/playground/clothx/clothx_image5.png?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+ },
+ {
+  "name": "换上衣",
+  "prompt": "将参考图的上衣穿到视频人物身上，其他保持不变",
+  "reference": "https://cdn.22duck.cn/images/playground/clothx/clothx_image6.png?v=32&presetVersion=20261030",
+  "thumb": "https://cdn.22duck.cn/images/playground/clothx/clothx_image6.png?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+ },
+ {
+  "name": "换上衣",
+  "prompt": "将参考图的上衣穿到视频人物身上，其他保持不变",
+  "reference": "https://cdn.22duck.cn/images/playground/clothx/clothx_image7.png?v=32&presetVersion=20261030",
+  "thumb": "https://cdn.22duck.cn/images/playground/clothx/clothx_image7.png?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+ },
+ {
+  "name": "换下装",
+  "prompt": "将参考图的下装穿到视频人物身上，其他保持不变",
+  "reference": "https://cdn.22duck.cn/images/playground/clothx/clothx_image8.png?v=32&presetVersion=20261030",
+  "thumb": "https://cdn.22duck.cn/images/playground/clothx/clothx_image8.png?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+ },
+ {
+  "name": "换下装",
+  "prompt": "将参考图的下装穿到视频人物身上，其他保持不变",
+  "reference": "https://cdn.22duck.cn/images/playground/clothx/clothx_real_image9.png?v=32&presetVersion=20261030",
+  "thumb": "https://cdn.22duck.cn/images/playground/clothx/clothx_real_image9.png?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+ },
+ {
+  "name": "藏青水手装",
+  "prompt": "视频中人物衣服替换成参考图中衣服",
+  "reference": "https://cdn.22duck.cn/images/playground/clothx/clothx_real_image10.png?v=32&presetVersion=20261030",
+  "thumb": "https://cdn.22duck.cn/images/playground/clothx/clothx_real_image10.png?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+ },
+ {
+  "name": "棒球帽",
+  "prompt": "将参考图棒球帽应用到视频角色身上",
+  "reference": "https://cdn.22duck.cn/images/playground/clothx/clothx_image11.jpeg?v=32&presetVersion=20261030",
+  "thumb": "https://cdn.22duck.cn/images/playground/clothx/clothx_image11.jpeg?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+ },
+ {
+  "name": "墨镜",
+  "prompt": "将参考图眼镜应用到视频角色身上",
+  "reference": "https://cdn.22duck.cn/images/playground/clothx/clothx_image12.jpeg?v=32&presetVersion=20261030",
+  "thumb": "https://cdn.22duck.cn/images/playground/clothx/clothx_image12.jpeg?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+ }
+]

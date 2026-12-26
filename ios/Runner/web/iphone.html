@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<title>Magic Mirror</title>
+<link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+  html,body{margin:0;width:100%;height:100%;background:#08090d;overflow:hidden;color:#f4f5f8;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
+  #cover{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;padding:24px;z-index:20;
+    background:radial-gradient(120% 70% at 50% -10%,rgba(91,108,255,.22),transparent 62%),radial-gradient(90% 60% at 100% 105%,rgba(139,92,246,.16),transparent 60%),#08090d}
+  #cover h1{font-size:30px;margin:0 0 8px;font-weight:700;background:linear-gradient(100deg,#7d8bff 0%,#b388ff 55%,#7dd3fc 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .cap{font-size:12px;color:#9aa0ae;margin-bottom:9px;text-align:center}
+  .seg{display:flex;gap:8px;justify-content:center}
+  .seg button{background:#101219;border:1px solid rgba(255,255,255,.12);color:#9aa0ae;border-radius:16px;padding:9px 16px;font-size:12px}
+  .seg button.on{background:rgba(91,108,255,.2);border:2px solid #5b6cff;color:#f4f5f8}
+  #key{width:min(300px,86vw);height:40px;border-radius:14px;border:1px solid rgba(255,255,255,.12);background:#101219;color:#f4f5f8;padding:0 12px;font-size:13px;user-select:text}
+  #key::placeholder{color:#6b7280}
+  #enter{background:linear-gradient(100deg,#4f63ff 0%,#7c5cff 52%,#9d6bff 100%);box-shadow:0 14px 34px -14px rgba(91,108,255,.9),inset 0 1px 0 rgba(255,255,255,.22);color:#fff;border:0;border-radius:22px;width:140px;height:46px;font-size:15px;font-weight:600}
+  #stage{position:fixed;inset:0;width:100%;height:100%;overflow:hidden;transform-origin:center center}
+  #ui{position:fixed;inset:0;pointer-events:none;z-index:10}
+  .tiny{font-size:11px;color:rgba(242,244,252,.66);text-shadow:0 1px 2px #000}
+  #credits{position:absolute;top:14px;left:16px}
+  #pause{position:absolute;top:10px;right:12px;width:44px;height:44px;text-align:center;line-height:44px;font-size:17px;color:rgba(242,244,252,.58);pointer-events:auto;cursor:pointer}
+  #refLabel{position:absolute;left:16px;bottom:60px;font-size:10px}
+  #refThumb{position:absolute;left:16px;bottom:94px;width:52px;height:52px;border-radius:10px;background:#1e2028;object-fit:cover;opacity:.88;pointer-events:auto;touch-action:none}
+  #bottom{position:absolute;left:0;right:0;bottom:24px;text-align:center}
+  .hidden{visibility:hidden}
+</style>
+</head>
+<body>
+<div id="cover">
+  <h1>Magic Mirror</h1>
+  <div>
+    <div class="cap">画面比例</div>
+    <div class="seg" id="ratioSeg">
+      <button data-v="9:16" class="on">9:16 竖屏</button>
+      <button data-v="16:9">16:9 横屏</button>
+    </div>
+  </div>
+  <div>
+    <div class="cap">模型</div>
+    <div class="seg" id="modelSeg">
+      <button data-v="x2.2" class="on">x2.2</button>
+      <button data-v="x2.2-flash">x2.2-flash</button>
+      <button data-v="x2.1">x2.1</button>
+    </div>
+  </div>
+  <input id="key" type="text" placeholder="API Key（已保存则留空）" />
+  <button id="enter">进入</button>
+</div>
+<div id="ui" class="hidden">
+  <div id="credits" class="tiny">积分 —</div>
+  <div id="pause">Ⅱ</div>
+  <div id="refLabel" class="tiny">换装参考图</div>
+  <img id="refThumb" alt="" />
+  <div id="bottom" class="tiny">虚拟换装</div>
+</div>
+<script>
+(function(){
+  const $ = (s) => document.querySelector(s);
+  const prefs = { get:(k,d)=>localStorage.getItem("mm."+k)??d, set:(k,v)=>localStorage.setItem("mm."+k,v) };
+  let ratio = prefs.get("ratio","9:16"), model = prefs.get("model","x2.2"), apiKey = prefs.get("apiKey","");
+  let outfitIndex = Number(prefs.get("outfit","0")) || 0;
+  let outfits = [], clean = false, paused = false, dragging = false, started = false;
+  let refX = Number(prefs.get("refX","0.04")), refY = Number(prefs.get("refY","-1"));
+
+  function paintSeg(id, value){
+    document.querySelectorAll("#"+id+" button").forEach(b=>b.classList.toggle("on", b.dataset.v===value));
+  }
+  paintSeg("ratioSeg", ratio); paintSeg("modelSeg", model);
+  $("#key").value = apiKey;
+  document.querySelectorAll("#ratioSeg button").forEach(b=>b.onclick=()=>{ratio=b.dataset.v;prefs.set("ratio",ratio);paintSeg("ratioSeg",ratio)});
+  document.querySelectorAll("#modelSeg button").forEach(b=>b.onclick=()=>{model=b.dataset.v;prefs.set("model",model);paintSeg("modelSeg",model)});
+
+  function applyOrientation(){
+    // iOS Safari 不支持 screen.orientation.lock；16:9 时把舞台旋转 90° 铺满横屏
+    const landscape = ratio === "16:9";
+    const stage = $("#stage");
+    const vw = window.innerWidth, vh = window.innerHeight;
+    if (landscape && vh > vw) {
+      stage.style.width = vh + "px"; stage.style.height = vw + "px";
+      stage.style.left = ((vw - vh)/2) + "px"; stage.style.top = ((vh - vw)/2) + "px";
+      stage.style.transform = "rotate(90deg)";
+    } else {
+      stage.style.width = "100%"; stage.style.height = "100%";
+      stage.style.left = "0"; stage.style.top = "0"; stage.style.transform = "none";
+    }
+  }
+
+  function layoutRef(){
+    const t = $("#refThumb");
+    const maxX = Math.max(1, window.innerWidth - 52), maxY = Math.max(1, window.innerHeight - 52);
+    t.style.left = (refX * maxX) + "px";
+    t.style.top = (refY < 0 ? Math.max(0, window.innerHeight - 146) : refY * maxY) + "px";
+  }
+
+  function syncOutfit(){
+    const item = outfits[outfitIndex] || outfits[0];
+    if (!item) return;
+    $("#bottom").textContent = "虚拟换装 · " + item.name;
+    if (item.thumb) $("#refThumb").src = item.thumb;
+    if (window.__mmEngine) window.__mmEngine.applyOutfit(outfitIndex);
+  }
+
+  window.mmBridge = {
+    onCredits(v){ $("#credits").textContent = "积分 " + Math.round(v); },
+    onStatus(s){ $("#bottom").textContent = s; }
+  };
+
+  $("#pause").onclick = (e)=>{
+    e.stopPropagation();
+    paused = !paused;
+    $("#pause").textContent = paused ? "▶" : "Ⅱ";
+    if (window.__mmEngine) window.__mmEngine.setPaused(paused);
+  };
+
+  // 长按参考图拖动
+  let holdTimer = 0, dx = 0, dy = 0;
+  const thumb = $("#refThumb");
+  thumb.addEventListener("touchstart", (e)=>{
+    e.stopPropagation();
+    const t = e.touches[0], r = thumb.getBoundingClientRect();
+    dx = t.clientX - r.left; dy = t.clientY - r.top;
+    holdTimer = setTimeout(()=>{ dragging = true; }, 420);
+  }, {passive:true});
+  thumb.addEventListener("touchmove", (e)=>{
+    e.preventDefault(); e.stopPropagation();
+    if (!dragging) return;
+    const t = e.touches[0];
+    const x = Math.min(Math.max(t.clientX - dx, 0), window.innerWidth - 52);
+    const y = Math.min(Math.max(t.clientY - dy, 0), window.innerHeight - 52);
+    thumb.style.left = x + "px"; thumb.style.top = y + "px";
+  }, {passive:false});
+  thumb.addEventListener("touchend", (e)=>{
+    e.stopPropagation(); clearTimeout(holdTimer);
+    if (dragging){
+      dragging = false;
+      refX = parseFloat(thumb.style.left) / Math.max(1, window.innerWidth - 52);
+      refY = parseFloat(thumb.style.top) / Math.max(1, window.innerHeight - 52);
+      prefs.set("refX", refX); prefs.set("refY", refY);
+    }
+  });
+
+  // 双击清屏 / 再双击恢复；左滑换装
+  let lastTap = 0, sx = 0, sy = 0;
+  document.addEventListener("touchstart", (e)=>{
+    if (dragging || e.target.closest("#ui")) return;
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+  }, {passive:true});
+  document.addEventListener("touchend", (e)=>{
+    if (dragging || e.target.closest("#ui")) return;
+    const t = e.changedTouches[0], now = Date.now();
+    if (now - lastTap < 300) {
+      clean = !clean;
+      $("#ui").classList.toggle("hidden", clean);
+      lastTap = 0;
+    } else lastTap = now;
+    if (sx - t.clientX > 70 && Math.abs(sy - t.clientY) < 60 && !clean) {
+      outfitIndex = (outfitIndex + 1) % outfits.length;
+      prefs.set("outfit", outfitIndex);
+      syncOutfit();
+    }
+  }, {passive:true});
+
+  $("#enter").onclick = async ()=>{
+    const typed = $("#key").value.trim();
+    if (typed){ apiKey = typed; prefs.set("apiKey", typed); }
+    $("#cover").style.display = "none";
+    $("#ui").classList.remove("hidden");
+    started = true;
+    applyOrientation();
+    layoutRef();
+    const w = ratio === "16:9" ? 1280 : 720, h = ratio === "16:9" ? 720 : 1280;
+    window.__MM_CONFIG__ = { apiKey, model, width:w, height:h, outfit:outfitIndex };
+    const s = document.createElement("script");
+    s.src = "./iphone-engine.js";
+    document.body.appendChild(s);
+    s.onload = ()=> syncOutfit();
+  };
+  window.addEventListener("resize", ()=>{ if (started) { applyOrientation(); layoutRef(); } });
+  fetch("./outfits.json").then(r=>r.json()).then(list=>{ outfits = list; });
+})();
+</script>
+</body>
+</html>
