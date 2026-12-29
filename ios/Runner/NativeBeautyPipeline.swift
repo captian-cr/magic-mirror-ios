@@ -25,6 +25,7 @@ final class NativeBeautyPipeline: NSObject, AVCaptureVideoDataOutputSampleBuffer
     private var compression: VTCompressionSession?
     private var beauty: FLTLiveBeautyMetalEngine?
     private var ciContext: CIContext?
+    private var commandQueue: MTLCommandQueue?
     private var pixelBufferPool: CVPixelBufferPool?
     private var lastOutBuffer: CVPixelBuffer?
     private var lastCsd: Data?
@@ -53,6 +54,7 @@ final class NativeBeautyPipeline: NSObject, AVCaptureVideoDataOutputSampleBuffer
         previewView.preferredFramesPerSecond = fps
         if let device = previewView.device {
             ciContext = CIContext(mtlDevice: device)
+            commandQueue = device.makeCommandQueue()
         }
     }
 
@@ -216,7 +218,6 @@ final class NativeBeautyPipeline: NSObject, AVCaptureVideoDataOutputSampleBuffer
         let tsMs = Int64(ptsUs / 1000)
         beauty.submitVisionPixelBuffer(src, frameTimestampMs: tsMs)
         guard let out = beauty.copyProcessedPixelBuffer(src, frameTimestampMs: tsMs, nowMs: tsMs) else { return }
-        defer { CVPixelBufferRelease(out) }
 
         let ms = (CACurrentMediaTime() - t0) * 1000.0
         stateLock.lock()
@@ -224,10 +225,8 @@ final class NativeBeautyPipeline: NSObject, AVCaptureVideoDataOutputSampleBuffer
         _frames += 1
         stateLock.unlock()
 
-        // 原生预览层常驻：缓存最近一帧供 MTKView 绘制
-        CVPixelBufferRetain(out)
+        // 原生预览层常驻：Swift ARC 自动管理 CoreVideo 对象生命周期
         stateLock.lock()
-        if let prev = lastOutBuffer { CVPixelBufferRelease(prev) }
         lastOutBuffer = out
         stateLock.unlock()
 
@@ -299,8 +298,8 @@ final class NativeBeautyPipeline: NSObject, AVCaptureVideoDataOutputSampleBuffer
 
     func draw(in view: MTKView) {
         guard let drawable = view.currentDrawable,
-              let device = view.device,
-              let ctx = ciContext else { return }
+              let ctx = ciContext,
+              let queue = commandQueue else { return }
         stateLock.lock(); let buf = lastOutBuffer; stateLock.unlock()
         guard let b = buf else { return }
         let ci = CIImage(cvPixelBuffer: b)
@@ -315,7 +314,7 @@ final class NativeBeautyPipeline: NSObject, AVCaptureVideoDataOutputSampleBuffer
             let h = bounds.width / targetAspect
             bounds = bounds.insetBy(dx: 0, dy: (bounds.height - h) / 2)
         }
-        guard let cmd = device.makeCommandBuffer() else { return }
+        guard let cmd = queue.makeCommandBuffer() else { return }
         ctx.render(ci, to: drawable.texture, commandBuffer: cmd, bounds: bounds, colorSpace: CGColorSpaceCreateDeviceRGB())
         cmd.present(drawable)
         cmd.commit()
@@ -331,7 +330,6 @@ final class NativeBeautyPipeline: NSObject, AVCaptureVideoDataOutputSampleBuffer
         }
         beauty = nil
         stateLock.lock()
-        if let prev = lastOutBuffer { CVPixelBufferRelease(prev) }
         lastOutBuffer = nil
         _cameraOpened = false
         _processorReady = false
