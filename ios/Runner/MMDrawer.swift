@@ -28,6 +28,7 @@ final class MMDrawer: UIView, UITextViewDelegate {
     private let subRow = UIView()
     private let pane = UIScrollView()
     private let ratioSeg = UISegmentedControl(items: ["竖屏", "横屏"])
+    private let closeBtn = UIButton(type: .system)
     private let beautyNames = ["磨皮","微细","美白","均匀","红润","亮眼","清晰","腮红","眉妆","修容","高光","美瞳","瘦脸","大眼","瘦鼻","V脸","颧骨","额头","眼距","嘴宽"]
     private let lutNames = ["无","自然","冷白","韩系","奶油"]
     private let beautyPresets: [(String, [Int], Int)] = [
@@ -58,12 +59,11 @@ final class MMDrawer: UIView, UITextViewDelegate {
         ratioSeg.selectedSegmentIndex = landscape ? 1 : 0
         ratioSeg.tintColor = UIColor(red: 91/255, green: 108/255, blue: 255/255, alpha: 1)
         ratioSeg.addTarget(self, action: #selector(onRatio(_:)), for: .valueChanged)
-        let close = UIButton(type: .system)
-        close.setTitle("×", for: .normal)
-        close.titleLabel?.font = .systemFont(ofSize: 20)
-        close.tintColor = UIColor(white: 0.65, alpha: 1)
-        close.addTarget(self, action: #selector(onClose), for: .touchUpInside)
-        subRow.addSubview(ratioSeg); subRow.addSubview(close)
+        closeBtn.setTitle("×", for: .normal)
+        closeBtn.titleLabel?.font = .systemFont(ofSize: 20)
+        closeBtn.tintColor = UIColor(white: 0.65, alpha: 1)
+        closeBtn.addTarget(self, action: #selector(onClose), for: .touchUpInside)
+        subRow.addSubview(ratioSeg); subRow.addSubview(closeBtn)
         renderTabs()
         renderPane()
     }
@@ -74,7 +74,7 @@ final class MMDrawer: UIView, UITextViewDelegate {
         tabsRow.frame = CGRect(x: 8, y: 0, width: bounds.width - 16, height: 46)
         subRow.frame = CGRect(x: 0, y: 46, width: bounds.width, height: 38)
         ratioSeg.frame = CGRect(x: 12, y: 4, width: 150, height: 30)
-        close.frame = CGRect(x: bounds.width - 46, y: 0, width: 40, height: 38)
+        closeBtn.frame = CGRect(x: bounds.width - 46, y: 0, width: 40, height: 38)
         pane.frame = CGRect(x: 0, y: 84, width: bounds.width, height: max(0, top - 84))
         tabsRow.contentSize = CGSize(width: max(tabsRow.bounds.width, CGFloat(tabsRow.subviews.count) * 82), height: 46)
         pane.contentSize = CGSize(width: pane.bounds.width, height: max(pane.bounds.height, pane.subviews.first?.bounds.height ?? 0))
@@ -259,7 +259,7 @@ final class MMDrawer: UIView, UITextViewDelegate {
         }
         presetRow.addSubview(pill("重置", on: false, frame: CGRect(x: 4 * 74, y: 0, width: 66, height: 30)) { [weak self] in
             guard let self = self else { return }
-            self.beautyVals.fill(0); self.lutIndex = 0
+            self.beautyVals = Array(repeating: 0, count: self.beautyVals.count); self.lutIndex = 0
             self.delegate?.drawer(self, didChangeBeauty: self.beautyVals, lutIndex: self.lutIndex)
             self.renderBeauty()
         })

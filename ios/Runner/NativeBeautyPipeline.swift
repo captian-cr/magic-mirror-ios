@@ -204,10 +204,6 @@ final class NativeBeautyPipeline: NSObject, AVCaptureVideoDataOutputSampleBuffer
             kCVPixelBufferIOSurfacePropertiesKey as String: [:],
         ]
         CVPixelBufferPoolCreate(nil, nil, attrs as CFDictionary, &pixelBufferPool)
-        enc.outputHandler = { [weak self] _, _, sampleBuffer, _ in
-            guard let self = self, let sb = sampleBuffer else { return }
-            self.emit(sampleBuffer: sb)
-        }
         compression = enc
         return true
     }
@@ -217,7 +213,7 @@ final class NativeBeautyPipeline: NSObject, AVCaptureVideoDataOutputSampleBuffer
         guard let src = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
         let t0 = CACurrentMediaTime()
         let ptsUs = UInt64(CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(sampleBuffer)) * 1_000_000)
-        let tsMs = Double(ptsUs) / 1000.0
+        let tsMs = Int64(ptsUs / 1000)
         beauty.submitVisionPixelBuffer(src, frameTimestampMs: tsMs)
         guard let out = beauty.copyProcessedPixelBuffer(src, frameTimestampMs: tsMs, nowMs: tsMs) else { return }
         defer { CVPixelBufferRelease(out) }
@@ -230,12 +226,19 @@ final class NativeBeautyPipeline: NSObject, AVCaptureVideoDataOutputSampleBuffer
 
         // 原生预览层常驻：缓存最近一帧供 MTKView 绘制
         CVPixelBufferRetain(out)
-        stateLock.lock(); lastOutBuffer?.map(CVPixelBufferRelease); lastOutBuffer = out; stateLock.unlock()
+        stateLock.lock()
+        if let prev = lastOutBuffer { CVPixelBufferRelease(prev) }
+        lastOutBuffer = out
+        stateLock.unlock()
 
         let pts = CMTime(value: Int64(ptsUs), timescale: 1_000_000)
         let dur = CMTime(value: 1, timescale: Int32(fps))
         VTCompressionSessionEncodeFrame(compression, imageBuffer: out, presentationTimeStamp: pts,
-                                        frameDuration: dur, frameProperties: nil, infoFlagsOut: nil, outputHandler: nil)
+                                        duration: dur, frameProperties: nil, infoFlagsOut: nil) {
+            [weak self] status, _, sb in
+            guard status == noErr, let self = self, let sb = sb else { return }
+            self.emit(sampleBuffer: sb)
+        }
     }
 
     /// 从 AVCC CMSampleBuffer 提取 SPS/PPS 与 NALU，按 17 字节头推给引擎
@@ -245,7 +248,7 @@ final class NativeBeautyPipeline: NSObject, AVCaptureVideoDataOutputSampleBuffer
         // SPS/PPS（格式变化时推 type 0）
         var sps: UnsafePointer<UInt8>? = nil, spsLen: Int = 0
         var pps: UnsafePointer<UInt8>? = nil, ppsLen: Int = 0
-        var count: Int32 = 0
+        var count: Int = 0
         let psStatus = CMVideoFormatDescriptionGetH264ParameterSetAtIndex(desc, parameterSetIndex: 0,
             parameterSetPointerOut: &sps, parameterSetSizeOut: &spsLen, parameterSetCountOut: &count, nalUnitHeaderLengthOut: nil)
         if psStatus == noErr && count >= 2 {
@@ -269,8 +272,8 @@ final class NativeBeautyPipeline: NSObject, AVCaptureVideoDataOutputSampleBuffer
             }
         }
         var length = 0, offset = 0
-        var ptr: UnsafePointer<CChar>? = nil
-        guard CMBlockBufferGetDataPointer(dataBuf, atOffset: 0, lengthAtOffset: nil, totalLengthAvailable: &length, bufferPointer: &ptr) == noErr,
+        var ptr: UnsafeMutablePointer<CChar>? = nil
+        guard CMBlockBufferGetDataPointer(dataBuf, atOffset: 0, lengthAtOffsetOut: nil, totalLengthOut: &length, dataPointerOut: &ptr) == noErr,
               let base = ptr, length >= 4 else { return }
         // 逐 NALU 扫描判断是否含 IDR(type 5)
         var isKey = false
@@ -295,15 +298,27 @@ final class NativeBeautyPipeline: NSObject, AVCaptureVideoDataOutputSampleBuffer
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
 
     func draw(in view: MTKView) {
-        guard let drawable = view.currentDrawable, let ctx = ciContext else { return }
+        guard let drawable = view.currentDrawable,
+              let device = view.device,
+              let ctx = ciContext else { return }
         stateLock.lock(); let buf = lastOutBuffer; stateLock.unlock()
         guard let b = buf else { return }
         let ci = CIImage(cvPixelBuffer: b)
-        // cover 铺满，不镜像（与 Android v1.7.2 后一致）
-        let scale = max(view.drawableSize.width / ci.extent.width, view.drawableSize.height / ci.extent.height)
-        let w = ci.extent.width * scale, h = ci.extent.height * scale
-        let rect = CGRect(x: (view.drawableSize.width - w) / 2, y: (view.drawableSize.height - h) / 2, width: w, height: h)
-        ctx.render(ci, to: drawable, bounds: rect, colorSpace: nil)
+        // cover 裁剪到 drawable 宽高比，不镜像（与 Android v1.7.2 后一致）
+        let targetAspect = view.drawableSize.width / max(1, view.drawableSize.height)
+        var bounds = ci.extent
+        let srcAspect = bounds.width / max(1, bounds.height)
+        if srcAspect > targetAspect {
+            let w = bounds.height * targetAspect
+            bounds = bounds.insetBy(dx: (bounds.width - w) / 2, dy: 0)
+        } else {
+            let h = bounds.width / targetAspect
+            bounds = bounds.insetBy(dx: 0, dy: (bounds.height - h) / 2)
+        }
+        guard let cmd = device.makeCommandBuffer() else { return }
+        ctx.render(ci, to: drawable.texture, commandBuffer: cmd, bounds: bounds, colorSpace: CGColorSpaceCreateDeviceRGB())
+        cmd.present(drawable)
+        cmd.commit()
     }
 
     func stop() {
@@ -316,7 +331,8 @@ final class NativeBeautyPipeline: NSObject, AVCaptureVideoDataOutputSampleBuffer
         }
         beauty = nil
         stateLock.lock()
-        lastOutBuffer?.map(CVPixelBufferRelease); lastOutBuffer = nil
+        if let prev = lastOutBuffer { CVPixelBufferRelease(prev) }
+        lastOutBuffer = nil
         _cameraOpened = false
         _processorReady = false
         stateLock.unlock()

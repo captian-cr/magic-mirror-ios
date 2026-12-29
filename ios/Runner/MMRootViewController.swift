@@ -319,7 +319,7 @@ final class MMRootViewController: UIViewController,
     private func makeSmallLabel(_ text: String, size: CGFloat) -> UILabel {
         let l = UILabel(); l.text = text; l.font = .systemFont(ofSize: size)
         l.textColor = UIColor(white: 0.95, alpha: 0.52)
-        l.shadowColor = UIColor.black.cgColor; l.shadowOffset = CGSize(width: 0, height: 1)
+        l.layer.shadowColor = UIColor.black.cgColor; l.layer.shadowOffset = CGSize(width: 0, height: 1)
         return l
     }
 
@@ -561,7 +561,7 @@ private final class MMGlowView: UIView {
         guard let ctx = ctx else { return }
         let colors = [UIColor(red: r, green: g, blue: b, alpha: a).cgColor, UIColor.clear.cgColor] as CFArray
         if let grad = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0, stop]) {
-            ctx.drawRadialGradient(grad, startCenter: .zero, startRadius: .zero, endRadius: radius, options: [])
+            ctx.drawRadialGradient(grad, startCenter: .zero, startRadius: .zero, endCenter: .zero, endRadius: radius, options: [])
         }
     }
 }
