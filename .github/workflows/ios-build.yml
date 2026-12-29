@@ -7,7 +7,7 @@ on:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 45
     steps:
       - name: Checkout
@@ -21,7 +21,7 @@ jobs:
 
       - name: CocoaPods install
         working-directory: ios
-        run: pod install --repo-update
+        run: pod install
 
       - name: Build & archive (unsigned)
         run: |
