@@ -1,0 +1,61 @@
+name: Magic Mirror iOS (unsigned IPA)
+
+# 手动触发，避免每次提交都消耗 macOS 构建分钟。
+# 产物为未签名 IPA，下载后在 Windows 用 Sideloadly 配合 Apple ID 重签并安装到 iPhone。
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          sw_vers
+          xcodebuild -version
+          pod --version
+
+      - name: CocoaPods install
+        working-directory: ios
+        run: pod install --repo-update
+
+      - name: Build & archive (unsigned)
+        run: |
+          set -o pipefail
+          mkdir -p build
+          xcodebuild \
+            -workspace ios/Runner.xcworkspace \
+            -scheme Runner \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/Runner.xcarchive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_STYLE=Manual \
+            archive 2>&1 | tee build/xcodebuild.log
+
+      - name: Pack unsigned IPA
+        run: |
+          set -e
+          APP="build/Runner.xcarchive/Products/Applications/Runner.app"
+          test -d "$APP" || { echo "Runner.app not found"; ls -R build/Runner.xcarchive; exit 1; }
+          mkdir -p build/Payload
+          cp -R "$APP" build/Payload/
+          (cd build && zip -qry MagicMirror-unsigned.ipa Payload)
+          ls -lh build/MagicMirror-unsigned.ipa
+
+      - name: Upload IPA & log
+        uses: actions/upload-artifact@v4
+        with:
+          name: MagicMirror-iOS-unsigned
+          retention-days: 14
+          path: |
+            build/MagicMirror-unsigned.ipa
+            build/xcodebuild.log
+          if-no-files-found: error

@@ -1,74 +1,87 @@
 import UIKit
 import AVFoundation
 import WebKit
+import MetalKit
 
-/// 源摄像头画面始终是最底层：AVFoundation 前置摄像头走系统同一套 ISP，
-/// 生成层只在真的出帧时渐显；暂停/清屏立刻回到源摄像头画面。
-final class MMRootViewController: UIViewController, AVCaptureVideoDataOutputSampleBufferDelegate, WKScriptMessageHandler {
+/// Magic Mirror iOS 主控制器（对齐 Android 应用内版 v1.7.9）：
+/// 底层常驻 MTKView 原生美颜预览 → 上层透明 WKWebView 生成引擎（nativeBeauty:true，
+/// 从 /beauty-h264 拉原生 H.264 外部视频轨）；封面/叠加/抽屉全部原生 UIKit。
+final class MMRootViewController: UIViewController,
+    AVCaptureVideoDataOutputSampleBufferDelegate,
+    WKScriptMessageHandler,
+    MMDrawerDelegate,
+    UIImagePickerControllerDelegate,
+    UINavigationControllerDelegate {
+
     private let prefs = UserDefaults.standard
     private let server = LocalAssetServer()
-    private let cameraQueue = DispatchQueue(label: "mm.camera", qos: .userInitiated)
-    private var session: AVCaptureSession?
-    private var previewLayer: AVCaptureVideoPreviewLayer?
+    private var nativePipeline: NativeBeautyPipeline?
+    private var previewView: MTKView?
     private var webView: WKWebView?
     private var coverView: UIView?
     private var overlay: UIView?
+    private var drawer: MMDrawer?
+    private var overlayViews: [UIView] = []
     private var creditsLabel: UILabel?
     private var pauseButton: UIButton?
     private var bottomLabel: UILabel?
     private var refLabel: UILabel?
     private var refThumb: UIImageView?
-    private var overlayViews: [UIView] = []
 
-    private var ratio = "9:16"
+    private var ratio = "portrait"
     private var model = "x2.2"
     private var apiKey = ""
-    private var outfitIndex = 0
+    private var presets: [[String: Any]] = []
+    private var models: [[String: Any]] = []
+    private var modeIdx = 0
+    private var presetIndex = -1
     private var refX: CGFloat = 0.04
     private var refY: CGFloat = -1
-    private var cleanMode = false
+    private var cleanMode = true
     private var paused = false
     private var draggingRef = false
-    private var lastFrameAt: CFTimeInterval = 0
-    private var frameBusy = false
+    private var customRefCounter = 0
+    private var started = false
 
-    private var outfits: [[String: Any]] = []
-    private var targetW: Int { ratio == "16:9" ? 1280 : 720 }
-    private var targetH: Int { ratio == "16:9" ? 720 : 1280 }
+    private var targetW: Int { ratio == "landscape" ? 1920 : 1080 }
+    private var targetH: Int { ratio == "landscape" ? 1080 : 1920 }
 
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .black
-        ratio = prefs.string(forKey: "ratio") ?? "9:16"
+        ratio = prefs.string(forKey: "ratio") ?? "portrait"
         model = prefs.string(forKey: "model") ?? "x2.2"
         apiKey = prefs.string(forKey: "apiKey") ?? ""
-        outfitIndex = min(max(prefs.integer(forKey: "outfit"), 0), 11)
         refX = prefs.object(forKey: "refX") as? CGFloat ?? 0.04
         refY = prefs.object(forKey: "refY") as? CGFloat ?? -1
-        loadOutfits()
+        loadPresets()
+        _ = server.start()
+        server.statusJSON = { [weak self] in self?.nativePipeline?.statusJSON() ?? "{\"encoder\":\"none\",\"processorReady\":false}" }
+        server.onReleaseNativeBeauty = { [weak self] in self?.stopNativePipeline() }
         buildCover()
     }
 
     override var prefersStatusBarHidden: Bool { true }
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
-        ratio == "16:9" ? .landscape : .portrait
+        ratio == "landscape" ? .landscape : .portrait
     }
 
-    private func loadOutfits() {
-        guard let url = Bundle.main.resourceURL?.appendingPathComponent("web/outfits.json"),
+    private func loadPresets() {
+        guard let url = Bundle.main.resourceURL?.appendingPathComponent("web/presets.json"),
               let data = try? Data(contentsOf: url),
-              let list = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return }
-        outfits = list
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
+        presets = obj["modes"] as? [[String: Any]] ?? []
+        models = obj["models"] as? [[String: Any]] ?? []
     }
 
-    // MARK: - 封面：进入前调好画面比例和模型
+    // MARK: - 封面
     private func buildCover() {
         let cover = MMGlowView(frame: view.bounds)
         cover.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         let stack = UIStackView()
         stack.axis = .vertical
         stack.alignment = .center
-        stack.spacing = 24
+        stack.spacing = 18
         stack.translatesAutoresizingMaskIntoConstraints = false
         cover.addSubview(stack)
         NSLayoutConstraint.activate([
@@ -80,33 +93,29 @@ final class MMRootViewController: UIViewController, AVCaptureVideoDataOutputSamp
         let title = UILabel()
         title.text = "Magic Mirror"
         title.font = .boldSystemFont(ofSize: 30)
-        let titleGrad = CAGradientLayer()
-        titleGrad.colors = [
-            UIColor(red: 0x7d/255, green: 0x8b/255, blue: 0xff/255, alpha: 1).cgColor,
-            UIColor(red: 0xb3/255, green: 0x88/255, blue: 0xff/255, alpha: 1).cgColor,
-            UIColor(red: 0x7d/255, green: 0xd3/255, blue: 0xfc/255, alpha: 1).cgColor,
-        ]
-        titleGrad.startPoint = CGPoint(x: 0, y: 0.5)
-        titleGrad.endPoint = CGPoint(x: 1, y: 0.5)
-        titleGrad.locations = [0, 0.55, 1]
-        title.sizeToFit()
-        titleGrad.frame = title.bounds
-        title.layer.mask = titleGrad
-        title.textColor = .clear
+        let grad = CAGradientLayer()
+        grad.colors = [UIColor(red: 0x7d/255, green: 0x8b/255, blue: 0xff/255, alpha: 1).cgColor,
+                       UIColor(red: 0xb3/255, green: 0x88/255, blue: 0xff/255, alpha: 1).cgColor,
+                       UIColor(red: 0x7d/255, green: 0xd3/255, blue: 0xfc/255, alpha: 1).cgColor]
+        grad.startPoint = CGPoint(x: 0, y: 0.5); grad.endPoint = CGPoint(x: 1, y: 0.5)
+        title.sizeToFit(); grad.frame = title.bounds; title.layer.mask = grad; title.textColor = .clear
         stack.addArrangedSubview(title)
 
-        stack.addArrangedSubview(makeSegment("画面比例", [("9:16", "9:16 竖屏"), ("16:9", "16:9 横屏")], ratio) { [weak self] v in
+        stack.addArrangedSubview(makeSegment("画面比例", [("portrait", "9:16 竖屏"), ("landscape", "16:9 横屏")], ratio) { [weak self] v in
             self?.ratio = v; self?.prefs.set(v, forKey: "ratio")
         })
-        stack.addArrangedSubview(makeSegment("模型", [("x2.2", "x2.2"), ("x2.2-flash", "x2.2-flash"), ("x2.1", "x2.1")], model) { [weak self] v in
+        let modelItems = models.isEmpty ? [("x2.2","x2.2"),("x2.2-flash","x2.2-flash"),("x2.1","x2.1"),("x2.0","x2.0"),("x2.1-flash","x2.1-flash")] :
+            models.compactMap { m -> (String, String)? in
+                guard let id = m["id"] as? String else { return nil }
+                return (id, m["label"] as? String ?? id)
+            }
+        stack.addArrangedSubview(makeSegment("模型", modelItems, model) { [weak self] v in
             self?.model = v; self?.prefs.set(v, forKey: "model")
         })
-
         let key = UITextField()
         key.placeholder = "API Key（已保存则留空）"
         key.text = apiKey
-        key.isSecureTextEntry = false
-        key.textColor = UIColor(red: 244/255, green: 245/255, blue: 248/255, alpha: 1)
+        key.textColor = .white
         key.backgroundColor = UIColor(red: 16/255, green: 18/255, blue: 25/255, alpha: 1)
         key.layer.cornerRadius = 14
         key.layer.borderWidth = 1
@@ -125,16 +134,12 @@ final class MMRootViewController: UIViewController, AVCaptureVideoDataOutputSamp
         enter.tintColor = .white
         enter.layer.cornerRadius = 22
         enter.clipsToBounds = true
-        let enterGrad = CAGradientLayer()
-        enterGrad.colors = [
-            UIColor(red: 0x4f/255, green: 0x63/255, blue: 0xff/255, alpha: 1).cgColor,
-            UIColor(red: 0x7c/255, green: 0x5c/255, blue: 0xff/255, alpha: 1).cgColor,
-            UIColor(red: 0x9d/255, green: 0x6b/255, blue: 0xff/255, alpha: 1).cgColor,
-        ]
-        enterGrad.startPoint = CGPoint(x: 0, y: 0.5)
-        enterGrad.endPoint = CGPoint(x: 1, y: 0.5)
-        enterGrad.frame = CGRect(x: 0, y: 0, width: 140, height: 46)
-        enter.layer.insertSublayer(enterGrad, at: 0)
+        let eg = CAGradientLayer()
+        eg.colors = [UIColor(red: 0x4f/255, green: 0x63/255, blue: 0xff/255, alpha: 1).cgColor,
+                     UIColor(red: 0x7c/255, green: 0x5c/255, blue: 0xff/255, alpha: 1).cgColor,
+                     UIColor(red: 0x9d/255, green: 0x6b/255, blue: 0xff/255, alpha: 1).cgColor]
+        eg.frame = CGRect(x: 0, y: 0, width: 140, height: 46)
+        enter.layer.insertSublayer(eg, at: 0)
         enter.widthAnchor.constraint(equalToConstant: 140).isActive = true
         enter.heightAnchor.constraint(equalToConstant: 46).isActive = true
         enter.addTarget(self, action: #selector(enterTapped(_:)), for: .touchUpInside)
@@ -143,170 +148,121 @@ final class MMRootViewController: UIViewController, AVCaptureVideoDataOutputSamp
         view.addSubview(cover)
     }
 
-    private func makeSegment(_ caption: String, _ items: [(String, String)], _ initial: String, _ onPick: @escaping (String) -> Void) -> UIView {
-        let box = UIStackView()
-        box.axis = .vertical
-        box.alignment = .center
-        box.spacing = 8
-        let cap = UILabel()
-        cap.text = caption
-        cap.font = .systemFont(ofSize: 12)
+    private func makeSegment(_ caption: String, _ items: [(String, String)], _ initial: String, _ onPick: @escaping (String) -> Void) -> MMSegBox {
+        let box = MMSegBox(); box.axis = .vertical; box.alignment = .center; box.spacing = 8
+        let cap = UILabel(); cap.text = caption; cap.font = .systemFont(ofSize: 12)
         cap.textColor = UIColor(white: 0.62, alpha: 1)
         box.addArrangedSubview(cap)
-        let row = UIStackView()
-        row.axis = .horizontal
-        row.spacing = 8
+        let row = UIStackView(); row.axis = .horizontal; row.spacing = 7
         var buttons: [UIButton] = []
         for (value, text) in items {
             let b = UIButton(type: .system)
             b.setTitle(text, for: .normal)
-            b.titleLabel?.font = .systemFont(ofSize: 12)
+            b.titleLabel?.font = .systemFont(ofSize: 11)
             b.tag = buttons.count
-            b.layer.cornerRadius = 16
-            b.contentEdgeInsets = UIEdgeInsets(top: 7, left: 14, bottom: 7, right: 14)
-            buttons.append(b)
-            row.addArrangedSubview(b)
+            b.layer.cornerRadius = 15
+            b.contentEdgeInsets = UIEdgeInsets(top: 7, left: 11, bottom: 7, right: 11)
+            buttons.append(b); row.addArrangedSubview(b)
         }
         func paint(_ selected: String) {
             for (i, b) in buttons.enumerated() {
                 let on = items[i].0 == selected
-                b.backgroundColor = on ? UIColor(red: 91/255, green: 108/255, blue: 255/255, alpha: 0.20)
-                    : UIColor(red: 16/255, green: 18/255, blue: 25/255, alpha: 1)
+                b.backgroundColor = on ? UIColor(red: 91/255, green: 108/255, blue: 255/255, alpha: 0.20) : UIColor(red: 16/255, green: 18/255, blue: 25/255, alpha: 1)
                 b.layer.borderWidth = on ? 2 : 1
-                b.layer.borderColor = on ? UIColor(red: 91/255, green: 108/255, blue: 255/255, alpha: 1).cgColor
-                    : UIColor(white: 1, alpha: 0.12).cgColor
-                b.tintColor = on ? UIColor(red: 244/255, green: 245/255, blue: 248/255, alpha: 1)
-                    : UIColor(red: 154/255, green: 160/255, blue: 174/255, alpha: 1)
+                b.layer.borderColor = on ? UIColor(red: 91/255, green: 108/255, blue: 255/255, alpha: 1).cgColor : UIColor(white: 1, alpha: 0.12).cgColor
+                b.tintColor = on ? UIColor(red: 244/255, green: 245/255, blue: 248/255, alpha: 1) : UIColor(red: 154/255, green: 160/255, blue: 174/255, alpha: 1)
             }
         }
         paint(initial)
-        for (i, b) in buttons.enumerated() {
-            b.addTarget(self, action: #selector(segTapped(_:)), for: .touchUpInside)
-            b.accessibilityIdentifier = "\(caption):\(items[i].0)"
-        }
-        objc_setAssociatedObject(box, "seg", (items, buttons, onPick, paint), .OBJC_ASSOCIATION_RETAIN)
+        box.items = items; box.onPick = onPick; box.paint = paint
         box.addArrangedSubview(row)
+        for b in buttons { b.addTarget(self, action: #selector(segTapped(_:)), for: .touchUpInside) }
         return box
     }
 
     @objc private func segTapped(_ sender: UIButton) {
-        guard let box = sender.superview?.superview,
-              let data = objc_getAssociatedObject(box, "seg") as? ([(String, String)], [UIButton], (String) -> Void, (String) -> Void) else { return }
-        let (items, buttons, onPick, paint) = data
-        guard sender.tag < items.count else { return }
-        paint(items[sender.tag].0)
-        onPick(items[sender.tag].0)
+        guard let box = sender.superview?.superview as? MMSegBox,
+              sender.tag < box.items.count else { return }
+        box.paint?(box.items[sender.tag].0)
+        box.onPick?(box.items[sender.tag].0)
     }
 
     @objc private func enterTapped(_ sender: UIButton) {
-        if let cover = coverView,
-           let stack = cover.subviews.first as? UIStackView,
+        if let stack = coverView?.subviews.first as? UIStackView,
            let keyField = stack.arrangedSubviews.compactMap({ $0 as? UITextField }).first {
             let typed = keyField.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            if !typed.isEmpty {
-                apiKey = typed
-                prefs.set(typed, forKey: "apiKey")
-            }
+            if !typed.isEmpty { apiKey = typed; prefs.set(typed, forKey: "apiKey") }
         }
         coverView?.removeFromSuperview()
         coverView = nil
         enterLive()
     }
 
-    // MARK: - 源摄像头（AVFoundation 前置） + 透明生成引擎
+    // MARK: - 直播：原生美颜预览常驻 + 透明 WKWebView 引擎
     private func enterLive() {
-        if let scene = view.window?.windowScene {
-            let orientation: UIInterfaceOrientation = ratio == "16:9" ? .landscapeRight : .portrait
-            requestGeometryUpdate(with: orientation, scene: scene)
+        started = true
+        if let scene = view.window?.windowScene, #available(iOS 16.0, *) {
+            scene.requestGeometryUpdate(.iOS(interfaceOrientations: ratio == "landscape" ? .landscape : .portrait)) { _ in }
         }
-        startCamera()
+        let mt = MTKView(frame: view.bounds)
+        mt.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        mt.isOpaque = false
+        mt.backgroundColor = .black
+        view.insertSubview(mt, at: 0)
+        previewView = mt
+        let pipeline = NativeBeautyPipeline(hub: server.beautyHub, previewView: mt, width: targetW, height: targetH)
+        nativePipeline = pipeline
+        pipeline.start()
         startEngine()
         buildOverlay()
-        syncOutfit()
+        buildDrawer()
     }
 
-    private func requestGeometryUpdate(with orientation: UIInterfaceOrientation, scene: UIWindowScene) {
-        if #available(iOS 16.0, *) {
-            scene.requestGeometryUpdate(.iOS(interfaceOrientations: ratio == "16:9" ? .landscape : .portrait)) { _ in }
-        }
-        UIDevice.current.setValue(orientation.rawValue, forKey: "orientation")
-    }
-
-    private func startCamera() {
-        guard AVCaptureDevice.authorizationStatus(for: .video) != .denied else { return }
-        let captureSession = AVCaptureSession()
-        // 与系统原相机同口径：按手机传感器原生比例出流，不用电脑式 16:9 硬预设
-        captureSession.sessionPreset = .high
-        guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front),
-              let input = try? AVCaptureDeviceInput(device: device),
-              captureSession.canAddInput(input) else { return }
-        captureSession.addInput(input)
-
-        let layer = AVCaptureVideoPreviewLayer(session: captureSession)
-        layer.frame = view.bounds
-        layer.videoGravity = .resizeAspectFill
-        layer.connection?.videoOrientation = ratio == "16:9" ? .landscapeRight : .portrait
-        layer.connection?.isVideoMirrored = true
-        view.layer.insertSublayer(layer, at: 0)
-        previewLayer = layer
-
-        let output = AVCaptureVideoDataOutput()
-        output.alwaysDiscardsLateVideoFrames = true
-        output.videoSettings = [
-            kCVPixelBufferCGImageCompatibilityKey as String: true,
-            kCVPixelBufferCGBitmapContextCompatibilityKey as String: true,
-        ]
-        output.setSampleBufferDelegate(self, queue: cameraQueue)
-        if captureSession.canAddOutput(output) { captureSession.addOutput(output) }
-        session = captureSession
-        cameraQueue.async { captureSession.startRunning() }
-    }
-
-    func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
-        let now = CACurrentMediaTime()
-        if paused || frameBusy || now - lastFrameAt < 1.0 / 15.0 { return }
-        lastFrameAt = now
-        frameBusy = true
-        defer { frameBusy = false }
-        guard let pixel = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
-        let ci = CIImage(cvPixelBuffer: pixel)
-        let oriented: CIImage
-        switch UIDevice.current.orientation {
-        case .portrait: oriented = ci.oriented(.right)
-        case .portraitUpsideDown: oriented = ci.oriented(.left)
-        case .landscapeLeft: oriented = ci.oriented(.down)
-        case .landscapeRight: oriented = ci.oriented(.up)
-        default: oriented = ci.oriented(.right)
-        }
-        let context = CIContext(options: nil)
-        guard let cg = context.createCGImage(oriented, from: oriented.extent) else { return }
-        let src = UIImage(cgImage: cg)
-        let fitted = centerCoverMirrored(src, w: targetW, h: targetH)
-        guard let jpeg = fitted.jpegData(compressionQuality: 0.76) else { return }
-        server.setFrame(jpeg)
-    }
-
-    private func centerCoverMirrored(_ src: UIImage, w: Int, h: Int) -> UIImage {
-        let scale = max(CGFloat(w) / src.size.width, CGFloat(h) / src.size.height)
-        let dw = src.size.width * scale
-        let dh = src.size.height * scale
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        return UIGraphicsImageRenderer(size: CGSize(width: w, height: h), format: format).image { ctx in
-            // 前置自拍镜像，和系统原相机一致
-            ctx.translateBy(x: CGFloat(w), y: 0)
-            ctx.scaleBy(x: -1, y: 1)
-            ctx.draw(src.cgImage!, in: CGRect(x: (CGFloat(w) - dw) / 2, y: (CGFloat(h) - dh) / 2, width: dw, height: dh))
+    private func stopNativePipeline() {
+        nativePipeline?.stop()
+        nativePipeline = nil
+        previewView?.removeFromSuperview()
+        previewView = nil
+        if started {
+            nativePipeline = NativeBeautyPipeline(hub: server.beautyHub, previewView: {
+                let mt = MTKView(frame: view.bounds)
+                mt.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+                mt.isOpaque = false
+                view.insertSubview(mt, at: 0)
+                previewView = mt
+                return mt
+            }(), width: targetW, height: targetH)
+            nativePipeline?.start()
         }
     }
 
-    @objc private func onPausedTap() {
-        paused = !paused
-        pauseButton?.setTitle(paused ? "▶" : "Ⅱ", for: .normal)
-        webView?.evaluateJavaScript("window.__mmEngine && window.__mmEngine.setPaused(\(paused))", completionHandler: nil)
+    private func startEngine() {
+        let config = WKWebViewConfiguration()
+        let content = WKUserContentController()
+        content.add(self, name: "mmBridge")
+        config.userContentController = content
+        let wv = WKWebView(frame: view.bounds, configuration: config)
+        wv.backgroundColor = .clear
+        wv.isOpaque = false
+        wv.scrollView.isScrollEnabled = false
+        wv.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(wv)
+        webView = wv
+
+        let escapedKey = apiKey.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+        let cfg = "window.__MM_CONFIG__={\"apiKey\":\"\(escapedKey)\",\"model\":\"\(model)\"," +
+            "\"width\":\(targetW),\"height\":\(targetH),\"fps\":30,\"port\":\(server.port),\"nativeBeauty\":true};"
+        let base = "http://127.0.0.1:\(server.port)/engine.html"
+        let html = "<!doctype html><html><head><meta charset='utf-8'>" +
+            "<meta name='viewport' content='width=device-width,initial-scale=1'>" +
+            "<style>html,body{margin:0;background:transparent;overflow:hidden}" +
+            "#gen{position:fixed;inset:0;width:100%;height:100%;background:transparent;opacity:0;transition:opacity .18s}" +
+            "#gen div,#gen video{background-color:transparent!important;object-fit:cover!important;width:100%;height:100%}" +
+            "</style></head><body><script>\(cfg)</script><script src='http://127.0.0.1:\(server.port)/engine.js'></script></body></html>"
+        wv.loadHTMLString(html, baseURL: URL(string: base))
     }
 
-    // MARK: - 极简叠加层
+    // MARK: - 极简叠加层 + 手势
     private func buildOverlay() {
         let ov = UIView(frame: view.bounds)
         ov.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -340,15 +296,12 @@ final class MMRootViewController: UIViewController, AVCaptureVideoDataOutputSamp
         thumb.backgroundColor = UIColor(white: 0.14, alpha: 1)
         thumb.isUserInteractionEnabled = true
         ov.addSubview(thumb); refThumb = thumb; overlayViews.append(thumb)
-
-        let longPress = UILongPressGestureRecognizer(target: self, action: #selector(onRefLongPress(_:)))
-        longPress.minimumPressDuration = 0.42
-        thumb.addGestureRecognizer(longPress)
+        thumb.addGestureRecognizer(UILongPressGestureRecognizer(target: self, action: #selector(onRefLongPress(_:))))
         let pan = UIPanGestureRecognizer(target: self, action: #selector(onRefPan(_:)))
         pan.delegate = self
         thumb.addGestureRecognizer(pan)
 
-        let bottom = makeSmallLabel("虚拟换装", size: 11)
+        let bottom = makeSmallLabel("双击屏幕显示功能", size: 11)
         bottom.frame = CGRect(x: 0, y: view.bounds.height - 34, width: view.bounds.width, height: 20)
         bottom.autoresizingMask = [.flexibleWidth, .flexibleTopMargin]
         bottom.textAlignment = .center
@@ -364,12 +317,9 @@ final class MMRootViewController: UIViewController, AVCaptureVideoDataOutputSamp
     }
 
     private func makeSmallLabel(_ text: String, size: CGFloat) -> UILabel {
-        let l = UILabel()
-        l.text = text
-        l.font = .systemFont(ofSize: size)
+        let l = UILabel(); l.text = text; l.font = .systemFont(ofSize: size)
         l.textColor = UIColor(white: 0.95, alpha: 0.52)
-        l.shadowColor = UIColor.black.cgColor
-        l.shadowOffset = CGSize(width: 0, height: 1)
+        l.shadowColor = UIColor.black.cgColor; l.shadowOffset = CGSize(width: 0, height: 1)
         return l
     }
 
@@ -377,7 +327,6 @@ final class MMRootViewController: UIViewController, AVCaptureVideoDataOutputSamp
         guard let thumb = refThumb else { return }
         let maxX = max(0, view.bounds.width - thumb.frame.width)
         let maxY = max(0, view.bounds.height - thumb.frame.height)
-        // 默认落在视频底部、紧贴"换装参考图"标签上方；拖动后按归一化坐标记忆
         let y = refY < 0 ? max(0, view.bounds.height - 146) : refY * maxY
         thumb.frame.origin = CGPoint(x: min(max(refX * maxX, 0), maxX), y: min(max(y, 0), maxY))
     }
@@ -385,99 +334,200 @@ final class MMRootViewController: UIViewController, AVCaptureVideoDataOutputSamp
     @objc private func onRefLongPress(_ g: UILongPressGestureRecognizer) {
         if g.state == .began { draggingRef = true }
     }
-
     @objc private func onRefPan(_ g: UIPanGestureRecognizer) {
         guard draggingRef, let thumb = refThumb else { return }
         let p = g.translation(in: view)
         let maxX = max(0, view.bounds.width - thumb.frame.width)
         let maxY = max(0, view.bounds.height - thumb.frame.height)
-        thumb.frame.origin = CGPoint(
-            x: min(max(thumb.frame.origin.x + p.x, 0), maxX),
-            y: min(max(thumb.frame.origin.y + p.y, 0), maxY),
-        )
+        thumb.frame.origin = CGPoint(x: min(max(thumb.frame.origin.x + p.x, 0), maxX),
+                                     y: min(max(thumb.frame.origin.y + p.y, 0), maxY))
         g.setTranslation(.zero, in: view)
         if g.state == .ended || g.state == .cancelled {
             draggingRef = false
-            refX = thumb.frame.origin.x / maxX
-            refY = thumb.frame.origin.y / maxY
+            refX = maxX > 0 ? thumb.frame.origin.x / maxX : 0
+            refY = maxY > 0 ? thumb.frame.origin.y / maxY : -1
             prefs.set(refX, forKey: "refX"); prefs.set(refY, forKey: "refY")
         }
+    }
+
+    @objc private func onPausedTap() {
+        paused = !paused
+        pauseButton?.setTitle(paused ? "▶" : "Ⅱ", for: .normal)
+        eval("window.__mmEngine && window.__mmEngine.setPaused(\(paused))")
     }
 
     @objc private func onDoubleTap() {
         cleanMode = !cleanMode
         overlayViews.forEach { $0.isHidden = cleanMode }
+        if cleanMode { drawer?.removeFromSuperview() }
+        else if let d = drawer { view.addSubview(d) }
     }
 
     @objc private func onSwipeLeft() {
-        guard !cleanMode, !outfits.isEmpty else { return }
-        outfitIndex = (outfitIndex + 1) % outfits.count
-        prefs.set(outfitIndex, forKey: "outfit")
-        syncOutfit()
+        guard cleanMode, modeIdx < presets.count else { return }
+        let list = presets[modeIdx]["presets"] as? [[String: Any]] ?? []
+        guard !list.isEmpty else { return }
+        applyPreset(list[(presetIndex + 1) % list.count], mode: presets[modeIdx], index: (presetIndex + 1) % list.count)
     }
 
-    private func syncOutfit() {
-        guard outfitIndex < outfits.count else { return }
-        let item = outfits[outfitIndex]
-        bottomLabel?.text = "虚拟换装 · \(item["name"] as? String ?? "")"
-        if let urlStr = item["thumb"] as? String, let url = URL(string: urlStr) {
-            URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in
-                if let data = data, let img = UIImage(data: data) {
-                    DispatchQueue.main.async { self?.refThumb?.image = img }
-                }
+    private func buildDrawer() {
+        let h = min(view.bounds.height * 0.62, 520)
+        let d = MMDrawer(frame: CGRect(x: 0, y: view.bounds.height - h, width: view.bounds.width, height: h))
+        d.autoresizingMask = [.flexibleWidth, .flexibleTopMargin]
+        d.modes = presets
+        d.beautyVals = Array(repeating: 0, count: 20)
+        d.delegate = self
+        drawer = d
+        // 默认选虚拟试衣，与 Android 一致
+        d.selectMode(key: "clothx")
+    }
+
+    // MARK: - MMDrawerDelegate
+    func drawer(_ drawer: MMDrawer, didSelectPreset preset: [String: Any], mode: [String: Any], index: Int) {
+        applyPreset(preset, mode: mode, index: index)
+    }
+    func drawerDidPickCustomRef(_ drawer: MMDrawer) {
+        let pick = UIImagePickerController()
+        pick.sourceType = .photoLibrary
+        pick.delegate = self
+        pick.allowsEditing = false
+        present(pick, animated: true)
+    }
+    func drawer(_ drawer: MMDrawer, didSubmitPrompt prompt: String, refURL: String?) {
+        paused = false; pauseButton?.setTitle("Ⅱ", for: .normal)
+        let ref = refURL.map { "\"\(escape($0))\"" } ?? "undefined"
+        eval("window.__mmEngine && window.__mmEngine.applyPreset({mode:'free',modeLabel:'自由输入',name:'自定义',prompt:'\(escape(prompt))',reference:\(ref),faceRestoration:false})")
+        bottomLabel?.text = "自由输入 · 生成中"
+    }
+    func drawer(_ drawer: MMDrawer, didChangeBeauty vals: [Int], lutIndex: Int) {
+        nativePipeline?.updateBeauty(vals: vals, lutIndex: lutIndex)
+    }
+    func drawer(_ drawer: MMDrawer, didChangeRatio landscape: Bool) {
+        ratio = landscape ? "landscape" : "portrait"
+        prefs.set(ratio, forKey: "ratio")
+        eval("window.__mmEngine && window.__mmEngine.setRatio('\(ratio)')")
+        if let scene = view.window?.windowScene, #available(iOS 16.0, *) {
+            scene.requestGeometryUpdate(.iOS(interfaceOrientations: landscape ? .landscape : .portrait)) { _ in }
+        }
+        // 重建原生管线以匹配新画幅与方向
+        stopNativePipeline()
+    }
+    func drawerDidClose(_ drawer: MMDrawer) {
+        cleanMode = true
+        overlayViews.forEach { $0.isHidden = true }
+        drawer.removeFromSuperview()
+    }
+
+    private func applyPreset(_ item: [String: Any], mode: [String: Any], index: Int) {
+        presetIndex = index
+        modeIdx = presets.firstIndex { ($0["key"] as? String) == (mode["key"] as? String) } ?? modeIdx
+        paused = false
+        pauseButton?.setTitle("Ⅱ", for: .normal)
+        if let s = item["thumb"] as? String, let u = URL(string: s) {
+            URLSession.shared.dataTask(with: u) { [weak self] d, _, _ in
+                if let d = d { DispatchQueue.main.async { self?.refThumb?.image = UIImage(data: d) } }
             }.resume()
         }
-        webView?.evaluateJavaScript("window.__mmEngine && window.__mmEngine.applyOutfit(\(outfitIndex))", completionHandler: nil)
+        let dict: [String: Any] = [
+            "mode": mode["key"] as? String ?? "",
+            "modeLabel": mode["label"] as? String ?? "",
+            "name": item["name"] as? String ?? "",
+            "prompt": item["prompt"] as? String ?? "",
+            "reference": item["reference"] as? String ?? "",
+            "faceRestoration": mode["faceRestoration"] as? Bool ?? false,
+        ]
+        if let data = try? JSONSerialization.data(withJSONObject: dict),
+           let json = String(data: data, encoding: .utf8) {
+            eval("window.__mmEngine && window.__mmEngine.applyPreset(\(escape(json)))")
+        }
+        bottomLabel?.text = "\(dict["modeLabel"] as? String ?? "") · \(dict["name"] as? String ?? "")"
     }
 
-    private func startEngine() {
-        let port = server.start()
-        let config = WKWebViewConfiguration()
-        let content = WKUserContentController()
-        content.add(self, name: "mmBridge")
-        content.userContentController = content
-        let wv = WKWebView(frame: view.bounds, configuration: config)
-        wv.backgroundColor = .clear
-        wv.isOpaque = false
-        wv.scrollView.isScrollEnabled = false
-        wv.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        view.addSubview(wv)
-        webView = wv
-
-        let escapedKey = apiKey.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
-        let cfg = "window.__MM_CONFIG__={\"apiKey\":\"\(escapedKey)\",\"model\":\"\(model)\"," +
-            "\"width\":\(targetW),\"height\":\(targetH),\"outfit\":\(outfitIndex),\"port\":\(port)};"
-        let base = "http://127.0.0.1:\(port)/engine.html"
-        let html = "<!doctype html><html><head><meta charset='utf-8'>" +
-            "<meta name='viewport' content='width=device-width,initial-scale=1'>" +
-            "<style>html,body{margin:0;background:transparent;overflow:hidden}" +
-            "#gen{position:fixed;inset:0;width:100%;height:100%;background:transparent;opacity:0;transition:opacity .18s}" +
-            "#gen div,#gen video{background-color:transparent!important;object-fit:cover!important;width:100%;height:100%}" +
-            "</style></head><body><script>\(cfg)</script><script src='http://127.0.0.1:\(port)/engine.js'></script></body></html>"
-        wv.loadHTMLString(html, baseURL: URL(string: base))
+    private func escape(_ s: String) -> String {
+        s.replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "\"", with: "\\\"")
+            .replacingOccurrences(of: "\n", with: "\\n")
     }
 
-    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard let dict = message.body as? [String: Any] else { return }
-        if message.name == "mmBridge", let type = dict["type"] as? String {
-            switch type {
-            case "credits":
-                if let value = dict["value"] as? NSNumber {
-                    creditsLabel?.text = "积分 \(value.intValue)"
-                }
-            case "status":
-                if let text = dict["text"] as? String {
-                    bottomLabel?.text = text
-                }
-            default: break
-            }
+    private func eval(_ js: String) {
+        webView?.evaluateJavaScript(js) { _, err in
+            if let e = err { print("[MM JS]", e.localizedDescription) }
         }
     }
 
+    // MARK: - 自定义参考图（与 Android v1.4.3 一致：缩到 ≤1024 → 本地服务 → 云端上传）
+    func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
+        picker.dismiss(animated: true)
+        guard let img = info[.originalImage] as? UIImage,
+              let jpeg = resizeJPEG(img, maxSide: 1024) else { return }
+        customRefCounter += 1
+        let id = "r\(Int(Date().timeIntervalSince1970 * 1000))-\(customRefCounter)"
+        server.setCustomRef(id, data: jpeg)
+        eval("window.__mmEngine && window.__mmEngine.uploadCustomRef('\(id)')")
+        bottomLabel?.text = "参考图上传中…"
+    }
+    func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { picker.dismiss(animated: true) }
+
+    private func resizeJPEG(_ img: UIImage, maxSide: CGFloat) -> Data? {
+        let s = img.size
+        let scale = min(1, maxSide / max(s.width, s.height))
+        let size = CGSize(width: max(1, s.width * scale), height: max(1, s.height * scale))
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let out = UIGraphicsImageRenderer(size: size, format: format).image { _ in img.draw(in: CGRect(origin: .zero, size: size)) }
+        return out.jpegData(compressionQuality: 0.88)
+    }
+
+    // MARK: - WKWebView 桥
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard message.name == "mmBridge", let dict = message.body as? [String: Any], let type = dict["type"] as? String else { return }
+        switch type {
+        case "credits":
+            if let v = dict["value"] as? NSNumber { creditsLabel?.text = "积分 \(v.intValue)" }
+        case "status":
+            if let s = dict["value"] as? String { bottomLabel?.text = s }
+        case "onRefUploaded":
+            if let json = dict["value"] as? String,
+               let obj = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any],
+               let url = obj["url"] as? String, !url.isEmpty,
+               modeIdx < presets.count {
+                let mode = presets[modeIdx]
+                let name = "自己的 \(customRefCounter)"
+                let item: [String: Any] = ["name": name, "prompt": mode["prompt"] ?? "", "reference": url, "thumb": url]
+                applyPreset(item, mode: mode, index: -1)
+            } else {
+                bottomLabel?.text = "参考图上传失败"
+            }
+        case "nativeBeautyRatio":
+            if let s = dict["value"] as? String { print("[MM] native ratio", s) }
+        case "releaseNativeBeauty":
+            stopNativePipeline()
+        default: break
+        }
+    }
+
+    // MARK: - 生命周期：切后台自动暂停（停计费）
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        if paused == false && started { onPausedTap() }
+    }
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        previewLayer?.frame = view.bounds
+        if let d = drawer {
+            let h = min(view.bounds.height * 0.62, 520)
+            d.frame = CGRect(x: 0, y: view.bounds.height - h, width: view.bounds.width, height: h)
+        }
     }
+    override func didReceiveMemoryWarning() {
+        super.didReceiveMemoryWarning()
+        stopNativePipeline()
+    }
+}
+
+private final class MMSegBox: UIStackView {
+    var items: [(String, String)] = []
+    var onPick: ((String) -> Void)?
+    var paint: ((String) -> Void)?
 }
 
 extension MMRootViewController: UIGestureRecognizerDelegate {
@@ -493,12 +543,12 @@ private final class MMGlowView: UIView {
         UIRectFill(rect)
         guard rect.width > 0, rect.height > 0 else { return }
         let ctx = UIGraphicsGetCurrentContext()
-        let rgb: (CGFloat, CGFloat, CGFloat) = (91/255, 108/255, 255/255)
+        let rgb: (CGFloat, CGFloat, CGFloat, CGFloat) = (91/255, 108/255, 255/255, 0.22)
         ctx?.saveGState()
         ctx?.translateBy(x: rect.width * 0.5, y: -rect.height * 0.1)
         let rx1 = rect.width * 1.2, ry1 = rect.height * 0.7
         ctx?.scaleBy(x: 1, y: ry1 / rx1)
-        drawGlow(ctx, radius: rx1, stop: 0.62, r: rgb.0, g: rgb.1, b: rgb.2, a: 0.22)
+        drawGlow(ctx, radius: rx1, stop: 0.62, r: rgb.0, g: rgb.1, b: rgb.2, a: rgb.3)
         ctx?.restoreGState()
         ctx?.saveGState()
         ctx?.translateBy(x: rect.width, y: rect.height * 1.05)
@@ -511,7 +561,7 @@ private final class MMGlowView: UIView {
         guard let ctx = ctx else { return }
         let colors = [UIColor(red: r, green: g, blue: b, alpha: a).cgColor, UIColor.clear.cgColor] as CFArray
         if let grad = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0, stop]) {
-            ctx.drawRadialGradient(grad, startCenter: .zero, startRadius: 0, endCenter: .zero, endRadius: radius, options: [])
+            ctx.drawRadialGradient(grad, startCenter: .zero, startRadius: .zero, endRadius: radius, options: [])
         }
     }
 }

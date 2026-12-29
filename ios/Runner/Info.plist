@@ -28,6 +28,8 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>Magic Mirror 需要使用前置摄像头显示源画面并生成实时特效</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Magic Mirror 需要读取你选择的图片作为换装/特效参考图</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>

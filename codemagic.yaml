@@ -1,0 +1,40 @@
+# 备用云端构建配置：Codemagic 个人账号每月 250 分钟 Mac 免费额度。
+# 产物为未签名 IPA，下载后在 Windows 用 Sideloadly 配合 Apple ID 重签并安装。
+workflows:
+  ios-unsigned:
+    name: Magic Mirror iOS (unsigned IPA)
+    max_build_duration: 60
+    scripts:
+      - name: CocoaPods install
+        script: |
+          cd ios
+          pod install --repo-update
+      - name: Build & archive (unsigned)
+        script: |
+          set -o pipefail
+          mkdir -p build
+          cd ios
+          xcodebuild \
+            -workspace Runner.xcworkspace \
+            -scheme Runner \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath ../build/Runner.xcarchive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_STYLE=Manual \
+            archive 2>&1 | tee ../build/xcodebuild.log
+      - name: Pack unsigned IPA
+        script: |
+          set -e
+          APP="build/Runner.xcarchive/Products/Applications/Runner.app"
+          test -d "$APP"
+          mkdir -p build/Payload
+          cp -R "$APP" build/Payload/
+          (cd build && zip -qry MagicMirror-unsigned.ipa Payload)
+          ls -lh build/MagicMirror-unsigned.ipa
+    artifacts:
+      - build/MagicMirror-unsigned.ipa
+      - build/xcodebuild.log

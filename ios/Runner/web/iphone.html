@@ -10,25 +10,70 @@
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
   html,body{margin:0;width:100%;height:100%;background:#08090d;overflow:hidden;color:#f4f5f8;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
-  #cover{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;padding:24px;z-index:20;
-    background:radial-gradient(120% 70% at 50% -10%,rgba(91,108,255,.22),transparent 62%),radial-gradient(90% 60% at 100% 105%,rgba(139,92,246,.16),transparent 60%),#08090d}
-  #cover h1{font-size:30px;margin:0 0 8px;font-weight:700;background:linear-gradient(100deg,#7d8bff 0%,#b388ff 55%,#7dd3fc 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
-  .cap{font-size:12px;color:#9aa0ae;margin-bottom:9px;text-align:center}
-  .seg{display:flex;gap:8px;justify-content:center}
-  .seg button{background:#101219;border:1px solid rgba(255,255,255,.12);color:#9aa0ae;border-radius:16px;padding:9px 16px;font-size:12px}
-  .seg button.on{background:rgba(91,108,255,.2);border:2px solid #5b6cff;color:#f4f5f8}
-  #key{width:min(300px,86vw);height:40px;border-radius:14px;border:1px solid rgba(255,255,255,.12);background:#101219;color:#f4f5f8;padding:0 12px;font-size:13px;user-select:text}
-  #key::placeholder{color:#6b7280}
-  #enter{background:linear-gradient(100deg,#4f63ff 0%,#7c5cff 52%,#9d6bff 100%);box-shadow:0 14px 34px -14px rgba(91,108,255,.9),inset 0 1px 0 rgba(255,255,255,.22);color:#fff;border:0;border-radius:22px;width:140px;height:46px;font-size:15px;font-weight:600}
-  #stage{position:fixed;inset:0;width:100%;height:100%;overflow:hidden;transform-origin:center center}
-  #ui{position:fixed;inset:0;pointer-events:none;z-index:10}
   .tiny{font-size:11px;color:rgba(242,244,252,.66);text-shadow:0 1px 2px #000}
+  .hidden{visibility:hidden;display:none!important}
+  input,textarea{user-select:text}
+
+  /* 封面 */
+  #cover{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;z-index:40;
+    background:radial-gradient(120% 70% at 50% -10%,rgba(91,108,255,.22),transparent 62%),radial-gradient(90% 60% at 100% 105%,rgba(139,92,246,.16),transparent 60%),#08090d}
+  #cover h1{font-size:30px;margin:0 0 6px;font-weight:700;letter-spacing:.5px;background:linear-gradient(100deg,#7d8bff 0%,#b388ff 55%,#7dd3fc 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .cap{font-size:12px;color:#9aa0ae;margin-bottom:8px;text-align:center}
+  .seg{display:flex;gap:7px;justify-content:center;flex-wrap:wrap;max-width:92vw}
+  .seg button{background:#101219;border:1px solid rgba(255,255,255,.12);color:#9aa0ae;border-radius:16px;padding:8px 13px;font-size:12px}
+  .seg button.on{background:rgba(91,108,255,.2);border:2px solid #5b6cff;color:#f4f5f8}
+  #key{width:min(310px,86vw);height:40px;border-radius:14px;border:1px solid rgba(255,255,255,.12);background:#101219;color:#f4f5f8;padding:0 12px;font-size:13px}
+  #key::placeholder{color:#6b7280}
+  #enter{background:linear-gradient(100deg,#4f63ff 0%,#7c5cff 52%,#9d6bff 100%);box-shadow:0 14px 34px -14px rgba(91,108,255,.9),inset 0 1px 0 rgba(255,255,255,.22);color:#fff;border:0;border-radius:22px;width:150px;height:46px;font-size:15px;font-weight:600}
+  #coverTip{font-size:11px;color:#6b7280;text-align:center;line-height:1.6;max-width:320px}
+
+  /* 极简叠加层（双击清屏） */
+  #ui{position:fixed;inset:0;pointer-events:none;z-index:20}
   #credits{position:absolute;top:14px;left:16px}
-  #pause{position:absolute;top:10px;right:12px;width:44px;height:44px;text-align:center;line-height:44px;font-size:17px;color:rgba(242,244,252,.58);pointer-events:auto;cursor:pointer}
+  #pause{position:absolute;top:10px;right:12px;width:44px;height:44px;text-align:center;line-height:44px;font-size:17px;color:rgba(242,244,252,.58);pointer-events:auto}
   #refLabel{position:absolute;left:16px;bottom:60px;font-size:10px}
   #refThumb{position:absolute;left:16px;bottom:94px;width:52px;height:52px;border-radius:10px;background:#1e2028;object-fit:cover;opacity:.88;pointer-events:auto;touch-action:none}
   #bottom{position:absolute;left:0;right:0;bottom:24px;text-align:center}
-  .hidden{visibility:hidden}
+
+  /* 功能抽屉（双击唤出） */
+  #drawer{position:fixed;left:0;right:0;bottom:0;z-index:30;background:rgba(12,14,20,.94);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+    border-top:1px solid rgba(255,255,255,.1);border-radius:18px 18px 0 0;padding:env(safe-area-inset-bottom,0px) 10px 10px;max-height:66vh;display:flex;flex-direction:column}
+  .row{display:flex;align-items:center;gap:6px}
+  #tabs{overflow-x:auto;white-space:nowrap;padding:8px 2px 6px;scrollbar-width:none}
+  #tabs::-webkit-scrollbar{display:none}
+  #tabs button{flex:0 0 auto;background:#161924;border:1px solid rgba(255,255,255,.1);color:#9aa0ae;border-radius:14px;padding:6px 10px;font-size:11px}
+  #tabs button.on{background:rgba(91,108,255,.24);border-color:#5b6cff;color:#fff}
+  #subRow{justify-content:space-between;padding:2px 4px 8px;border-bottom:1px solid rgba(255,255,255,.08)}
+  #subRow .seg button{padding:5px 12px;font-size:11px}
+  #closeDrawer{border:0;background:transparent;color:#9aa0ae;font-size:18px;padding:4px 8px}
+  #pane{overflow-y:auto;flex:1;padding-top:8px;-webkit-overflow-scrolling:touch}
+  #strip{display:flex;gap:8px;overflow-x:auto;padding:2px 4px 8px;scrollbar-width:none}
+  #strip::-webkit-scrollbar{display:none}
+  .card{flex:0 0 auto;width:76px;text-align:center}
+  .card img{width:76px;height:76px;border-radius:12px;object-fit:cover;background:#1c1f2a;border:2px solid transparent;display:block}
+  .card.sel img{border-color:#5b6cff}
+  .card span{display:block;font-size:10px;color:#c2c6d2;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #addRef{width:76px;height:76px;border-radius:12px;border:1px dashed rgba(255,255,255,.28);background:rgba(255,255,255,.04);color:#9aa0ae;font-size:11px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+  #addRef b{font-size:20px;font-weight:400;line-height:1}
+
+  .paneBox{padding:4px 4px 10px}
+  .paneBox label{display:block;font-size:11px;color:#9aa0ae;margin-bottom:6px}
+  #freePrompt{width:100%;min-height:76px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:#101219;color:#f4f5f8;padding:10px;font-size:13px;resize:none;line-height:1.5}
+  .btn{background:linear-gradient(100deg,#4f63ff,#9d6bff);color:#fff;border:0;border-radius:16px;padding:9px 16px;font-size:12px;font-weight:600}
+  .btn.ghost{background:#161924;border:1px solid rgba(255,255,255,.14);color:#c2c6d2;font-weight:400}
+  #freeRefChip{font-size:11px;color:#7dd3fc;margin:6px 0}
+
+  /* 美颜面板 */
+  #catRow,#presetRow,#lutRow{display:flex;gap:6px;overflow-x:auto;padding:4px 2px;scrollbar-width:none}
+  #catRow::-webkit-scrollbar,#presetRow::-webkit-scrollbar,#lutRow::-webkit-scrollbar{display:none}
+  .pill{flex:0 0 auto;background:#161924;border:1px solid rgba(255,255,255,.1);color:#9aa0ae;border-radius:14px;padding:6px 10px;font-size:11px}
+  .pill.on{background:rgba(91,108,255,.24);border-color:#5b6cff;color:#fff}
+  #itemRow{display:flex;gap:6px;overflow-x:auto;padding:6px 2px;scrollbar-width:none}
+  #itemRow::-webkit-scrollbar{display:none}
+  #sliderRow{display:flex;align-items:center;gap:10px;padding:6px 4px 4px;font-size:11px;color:#c2c6d2}
+  #sliderRow input{flex:1;accent-color:#5b6cff}
+  #sliderVal{width:32px;text-align:right;font-variant-numeric:tabular-nums}
+  #beautyHint{font-size:10px;color:#6b7280;padding:0 4px 6px;line-height:1.5}
 </style>
 </head>
 <body>
@@ -37,58 +82,94 @@
   <div>
     <div class="cap">画面比例</div>
     <div class="seg" id="ratioSeg">
-      <button data-v="9:16" class="on">9:16 竖屏</button>
-      <button data-v="16:9">16:9 横屏</button>
+      <button data-v="portrait" class="on">9:16 竖屏</button>
+      <button data-v="landscape">16:9 横屏</button>
     </div>
   </div>
   <div>
     <div class="cap">模型</div>
-    <div class="seg" id="modelSeg">
-      <button data-v="x2.2" class="on">x2.2</button>
-      <button data-v="x2.2-flash">x2.2-flash</button>
-      <button data-v="x2.1">x2.1</button>
-    </div>
+    <div class="seg" id="modelSeg"></div>
   </div>
-  <input id="key" type="text" placeholder="API Key（已保存则留空）" />
+  <input id="key" type="text" placeholder="API Key（已保存则留空）" autocomplete="off" />
   <button id="enter">进入</button>
+  <div id="coverTip">首次使用需信任电脑根证书并允许摄像头<br />iPhone 与电脑须连同一 Wi-Fi</div>
 </div>
+
 <div id="ui" class="hidden">
   <div id="credits" class="tiny">积分 —</div>
   <div id="pause">Ⅱ</div>
   <div id="refLabel" class="tiny">换装参考图</div>
   <img id="refThumb" alt="" />
-  <div id="bottom" class="tiny">虚拟换装</div>
+  <div id="bottom" class="tiny">双击屏幕显示功能</div>
 </div>
+
+<div id="drawer" class="hidden">
+  <div id="tabs" class="row"></div>
+  <div id="subRow" class="row">
+    <div class="seg" id="ratioRow">
+      <button data-v="portrait" class="on">竖屏</button>
+      <button data-v="landscape">横屏</button>
+    </div>
+    <button id="closeDrawer">×</button>
+  </div>
+  <div id="pane"></div>
+</div>
+
+<input id="filePick" type="file" accept="image/*" class="hidden" />
+
 <script>
 (function(){
-  const $ = (s) => document.querySelector(s);
-  const prefs = { get:(k,d)=>localStorage.getItem("mm."+k)??d, set:(k,v)=>localStorage.setItem("mm."+k,v) };
-  let ratio = prefs.get("ratio","9:16"), model = prefs.get("model","x2.2"), apiKey = prefs.get("apiKey","");
-  let outfitIndex = Number(prefs.get("outfit","0")) || 0;
-  let outfits = [], clean = false, paused = false, dragging = false, started = false;
-  let refX = Number(prefs.get("refX","0.04")), refY = Number(prefs.get("refY","-1"));
+  const $ = (s)=>document.querySelector(s);
+  const prefs = { get:(k,d)=>{ try{ return localStorage.getItem("mm."+k) ?? d; }catch(_){ return d; } }, set:(k,v)=>{ try{ localStorage.setItem("mm."+k,v); }catch(_){} } };
+  const BEAUTY_NAMES = ["磨皮","微细","美白","均匀","红润","亮眼","清晰","腮红","眉妆","修容","高光","美瞳","瘦脸","大眼","瘦鼻","V脸","颧骨","额头","眼距","嘴宽"];
+  const BEAUTY_KEYS  = ["smoothness","micro","lightening","even","redness","eyeBright","sharpness","blush","eyebrow","contour","highlight","lens","slim","eyes","nose","vface","cheekbone","forehead","eyeDist","mouthSize"];
+  const LUTS = [["none","无"],["natural_studio","自然"],["clear_white","冷白"],["korean_glow","韩系"],["peach_milk","奶油"]];
+  const BEAUTY_PRESETS = [
+    ["自然",[50,30,22,15,18,30,20,28,0,18,20,0,35,28,20,25,0,0,0,0],1],
+    ["冷白",[58,38,38,20,22,35,20,34,0,25,28,0,52,42,20,42,0,0,0,0],2],
+    ["韩系",[58,38,38,20,30,42,20,32,25,28,36,38,52,46,20,42,0,0,0,0],3],
+    ["男士",[36,32,12,15,8,25,25,0,0,22,12,0,20,0,15,0,0,0,0,0],1],
+  ];
+
+  let ratio = prefs.get("ratio","portrait"), model = prefs.get("model","x2.2"), apiKey = prefs.get("apiKey","");
+  let presets = { modes:[], models:[] }, modeIdx = 0, selPreset = -1, customRefs = [], freeRef = null;
+  let beautyVals = new Array(20).fill(0), beautySel = 0, beautyCat = 0, lutIdx = 0, tab = "mode";
+  let clean = true, paused = false, dragging = false, started = false, refX = Number(prefs.get("refX","0.04")), refY = Number(prefs.get("refY","-1"));
+  let fileMode = "free";
 
   function paintSeg(id, value){
     document.querySelectorAll("#"+id+" button").forEach(b=>b.classList.toggle("on", b.dataset.v===value));
   }
-  paintSeg("ratioSeg", ratio); paintSeg("modelSeg", model);
+  paintSeg("ratioSeg", ratio);
   $("#key").value = apiKey;
-  document.querySelectorAll("#ratioSeg button").forEach(b=>b.onclick=()=>{ratio=b.dataset.v;prefs.set("ratio",ratio);paintSeg("ratioSeg",ratio)});
-  document.querySelectorAll("#modelSeg button").forEach(b=>b.onclick=()=>{model=b.dataset.v;prefs.set("model",model);paintSeg("modelSeg",model)});
 
-  function applyOrientation(){
-    // iOS Safari 不支持 screen.orientation.lock；16:9 时把舞台旋转 90° 铺满横屏
-    const landscape = ratio === "16:9";
-    const stage = $("#stage");
-    const vw = window.innerWidth, vh = window.innerHeight;
-    if (landscape && vh > vw) {
-      stage.style.width = vh + "px"; stage.style.height = vw + "px";
-      stage.style.left = ((vw - vh)/2) + "px"; stage.style.top = ((vh - vw)/2) + "px";
-      stage.style.transform = "rotate(90deg)";
-    } else {
-      stage.style.width = "100%"; stage.style.height = "100%";
-      stage.style.left = "0"; stage.style.top = "0"; stage.style.transform = "none";
-    }
+  const DEFAULT_MODELS = ["x2.2","x2.2-flash","x2.1","x2.0","x2.1-flash"];
+  function paintModels(list){
+    $("#modelSeg").innerHTML = list.map(m=>`<button data-v="${m.id}">${m.label}</button>`).join("");
+    document.querySelectorAll("#modelSeg button").forEach(b=>b.onclick=()=>{ model=b.dataset.v; prefs.set("model",model); paintSeg("modelSeg",model); });
+    paintSeg("modelSeg", model);
+  }
+  paintModels(DEFAULT_MODELS.map(id=>({id,label:id})));
+  fetch("./presets.json").then(r=>r.json()).then(d=>{
+    presets = d;
+    if (presets.models && presets.models.length) paintModels(presets.models);
+    if (presets.modes && presets.modes.length) { renderTabs(); renderPane(); }
+  }).catch(()=>{});
+
+  document.querySelectorAll("#ratioSeg button").forEach(b=>b.onclick=()=>{ ratio=b.dataset.v; prefs.set("ratio",ratio); paintSeg("ratioSeg",ratio); paintSeg("ratioRow",ratio); });
+  document.querySelectorAll("#ratioRow button").forEach(b=>b.onclick=()=>{
+    ratio = b.dataset.v; prefs.set("ratio",ratio); paintSeg("ratioRow",ratio); paintSeg("ratioSeg",ratio);
+    if (window.__mmEngine) window.__mmEngine.setRatio(ratio);
+  });
+
+  // 纯 Safari 下接管积分与状态回调；WKWebView 若已有原生桥则不覆盖
+  if (!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.mmBridge)) {
+    window.mmBridge = {
+      onCredits(v){ $("#credits").textContent = "积分 " + Math.round(v); },
+      onStatus(s){ if (s) $("#bottom").textContent = s; },
+      onRefUploaded(json){ try{ const o = JSON.parse(json); if (o.url) attachUploadedRef(o.url, o.id); }catch(_){} },
+      onPreview(){},
+    };
   }
 
   function layoutRef(){
@@ -97,43 +178,20 @@
     t.style.left = (refX * maxX) + "px";
     t.style.top = (refY < 0 ? Math.max(0, window.innerHeight - 146) : refY * maxY) + "px";
   }
+  window.addEventListener("resize", ()=>{ if (started) layoutRef(); });
 
-  function syncOutfit(){
-    const item = outfits[outfitIndex] || outfits[0];
-    if (!item) return;
-    $("#bottom").textContent = "虚拟换装 · " + item.name;
-    if (item.thumb) $("#refThumb").src = item.thumb;
-    if (window.__mmEngine) window.__mmEngine.applyOutfit(outfitIndex);
-  }
-
-  window.mmBridge = {
-    onCredits(v){ $("#credits").textContent = "积分 " + Math.round(v); },
-    onStatus(s){ $("#bottom").textContent = s; }
-  };
-
-  $("#pause").onclick = (e)=>{
-    e.stopPropagation();
-    paused = !paused;
-    $("#pause").textContent = paused ? "▶" : "Ⅱ";
-    if (window.__mmEngine) window.__mmEngine.setPaused(paused);
-  };
-
-  // 长按参考图拖动
   let holdTimer = 0, dx = 0, dy = 0;
   const thumb = $("#refThumb");
   thumb.addEventListener("touchstart", (e)=>{
-    e.stopPropagation();
-    const t = e.touches[0], r = thumb.getBoundingClientRect();
+    e.stopPropagation(); const t = e.touches[0], r = thumb.getBoundingClientRect();
     dx = t.clientX - r.left; dy = t.clientY - r.top;
     holdTimer = setTimeout(()=>{ dragging = true; }, 420);
   }, {passive:true});
   thumb.addEventListener("touchmove", (e)=>{
-    e.preventDefault(); e.stopPropagation();
-    if (!dragging) return;
+    e.preventDefault(); e.stopPropagation(); if (!dragging) return;
     const t = e.touches[0];
-    const x = Math.min(Math.max(t.clientX - dx, 0), window.innerWidth - 52);
-    const y = Math.min(Math.max(t.clientY - dy, 0), window.innerHeight - 52);
-    thumb.style.left = x + "px"; thumb.style.top = y + "px";
+    thumb.style.left = Math.min(Math.max(t.clientX-dx,0), window.innerWidth-52) + "px";
+    thumb.style.top = Math.min(Math.max(t.clientY-dy,0), window.innerHeight-52) + "px";
   }, {passive:false});
   thumb.addEventListener("touchend", (e)=>{
     e.stopPropagation(); clearTimeout(holdTimer);
@@ -145,44 +203,169 @@
     }
   });
 
-  // 双击清屏 / 再双击恢复；左滑换装
+  // 双击清屏 / 显示功能层；功能层隐藏时左滑换下一个预设
   let lastTap = 0, sx = 0, sy = 0;
   document.addEventListener("touchstart", (e)=>{
-    if (dragging || e.target.closest("#ui")) return;
+    if (dragging || e.target.closest("#ui,#drawer,#cover")) return;
     sx = e.touches[0].clientX; sy = e.touches[0].clientY;
   }, {passive:true});
   document.addEventListener("touchend", (e)=>{
-    if (dragging || e.target.closest("#ui")) return;
+    if (dragging || e.target.closest("#ui,#drawer,#cover")) return;
     const t = e.changedTouches[0], now = Date.now();
     if (now - lastTap < 300) {
       clean = !clean;
       $("#ui").classList.toggle("hidden", clean);
+      $("#drawer").classList.toggle("hidden", clean);
       lastTap = 0;
+      if (!clean) renderPane();
     } else lastTap = now;
-    if (sx - t.clientX > 70 && Math.abs(sy - t.clientY) < 60 && !clean) {
-      outfitIndex = (outfitIndex + 1) % outfits.length;
-      prefs.set("outfit", outfitIndex);
-      syncOutfit();
-    }
+    if (clean && sx - t.clientX > 70 && Math.abs(sy - t.clientY) < 60) nextPreset();
   }, {passive:true});
 
+  $("#pause").onclick = (e)=>{ e.stopPropagation(); paused = !paused; $("#pause").textContent = paused ? "▶" : "Ⅱ"; if (window.__mmEngine) window.__mmEngine.setPaused(paused); };
+  $("#closeDrawer").onclick = ()=>{ clean = true; $("#ui").classList.add("hidden"); $("#drawer").classList.add("hidden"); };
+  // 封面阶段先把引擎脚本下载好，点击「进入」时同步执行，避免 iOS Safari 因用户激活超时拒绝摄像头
+  const prefetch = Promise.all([fetch("./beauty.js").then(r=>r.text()), fetch("./engine.js").then(r=>r.text())])
+    .then(([b,e])=>({beauty:b, engine:e})).catch(()=>null);
   $("#enter").onclick = async ()=>{
-    const typed = $("#key").value.trim();
-    if (typed){ apiKey = typed; prefs.set("apiKey", typed); }
+    const typed = $("#key").value.trim(); if (typed){ apiKey = typed; prefs.set("apiKey", typed); }
+    $("#enter").disabled = true; $("#enter").textContent = "加载中…";
+    const code = await prefetch;
+    if (!code) { $("#enter").disabled = false; $("#enter").textContent = "进入"; $("#coverTip").textContent = "引擎加载失败，请检查连接后刷新"; return; }
+    start(code);
+  };
+
+  function inject(src, text){
+    const s = document.createElement("script"); s.textContent = text; document.body.appendChild(s);
+  }
+  function start(code){
     $("#cover").style.display = "none";
     $("#ui").classList.remove("hidden");
     started = true;
-    applyOrientation();
     layoutRef();
-    const w = ratio === "16:9" ? 1280 : 720, h = ratio === "16:9" ? 720 : 1280;
-    window.__MM_CONFIG__ = { apiKey, model, width:w, height:h, outfit:outfitIndex };
-    const s = document.createElement("script");
-    s.src = "./iphone-engine.js";
-    document.body.appendChild(s);
-    s.onload = ()=> syncOutfit();
+    const landscape = ratio === "landscape";
+    window.__MM_CONFIG__ = { apiKey, model, width: landscape ? 1920 : 1080, height: landscape ? 1080 : 1920, fps: 30, nativeBeauty: false, useMicrophone: false };
+    inject("./beauty.js", code.beauty);
+    inject("./engine.js", code.engine);
+    applyBeauty();
+    $("#bottom").textContent = "双击屏幕显示功能";
+  }
+
+  // ============ 玩法 / 预设 ============
+  function currentMode(){ return presets.modes[modeIdx] || { key:"clothx", label:"虚拟试衣", prompt:"视频中人物衣服替换成参考图中衣服", faceRestoration:true, presets:[] }; }
+  function renderTabs(){
+    const names = presets.modes.map(m=>m.label).concat(["自由输入","美颜"]);
+    $("#tabs").innerHTML = names.map((n,i)=>`<button data-i="${i}">${n}</button>`).join("");
+    document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>{
+      const i = Number(b.dataset.i);
+      if (i < presets.modes.length) { modeIdx = i; tab = "mode"; selPreset = -1; }
+      else tab = i === presets.modes.length ? "free" : "beauty";
+      document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("on", x===b));
+      renderPane();
+    });
+    const first = $("#tabs button[data-i='" + (tab==="mode"?modeIdx:(tab==="free"?presets.modes.length:presets.modes.length+1)) + "']");
+    if (first) first.classList.add("on");
+  }
+  function renderPane(){
+    const p = $("#pane");
+    if (tab === "beauty") { renderBeauty(p); return; }
+    if (tab === "free") { renderFree(p); return; }
+    const m = currentMode();
+    p.innerHTML = `<div id="strip"><button id="addRef"><b>＋</b><span>自己的</span></button>${m.presets.map((x,i)=>`<div class="card${selPreset===i?" sel":""}"><img data-p="${i}" src="${x.thumb||""}" alt=""/><span>${x.name}</span></div>`).join("")}</div>`;
+    p.querySelectorAll("img[data-p]").forEach(img=>img.onclick=()=>pickPreset(Number(img.dataset.p)));
+    p.querySelector("#addRef").onclick = ()=>{ fileMode = "strip"; $("#filePick").click(); };
+  }
+  function pickPreset(i){
+    const m = currentMode(), item = m.presets[i];
+    if (!item) return;
+    selPreset = i;
+    paused = false; $("#pause").textContent = "Ⅱ";
+    $("#refThumb").src = item.thumb || "";
+    if (window.__mmEngine) window.__mmEngine.applyPreset({ mode:m.key, modeLabel:m.label, name:item.name, prompt:item.prompt, reference:item.reference, faceRestoration:m.faceRestoration });
+    $("#bottom").textContent = m.label + " · " + item.name;
+    renderPane();
+  }
+  function nextPreset(){
+    const m = currentMode(); if (!m.presets.length) return;
+    pickPreset((selPreset + 1) % m.presets.length);
+  }
+
+  function renderFree(p){
+    p.innerHTML = `<div class="paneBox">
+      <label>自由输入提示词</label>
+      <textarea id="freePrompt">${(prefs.get("freePrompt","视频中人物衣服替换成参考图中衣服")).replace(/</g,"&lt;")}</textarea>
+      <div id="freeRefChip">${freeRef ? "已选参考图 · " + freeRef.name : "未选参考图（可选）"}</div>
+      <div class="row">
+        <button class="btn ghost" id="pickFreeRef">上传参考图</button>
+        <button class="btn" id="runFree">✦ 生成</button>
+      </div>
+    </div>`;
+    $("#freePrompt").oninput = (e)=>prefs.set("freePrompt", e.target.value);
+    $("#pickFreeRef").onclick = ()=>{ fileMode = "free"; $("#filePick").click(); };
+    $("#runFree").onclick = ()=>{
+      const prompt = $("#freePrompt").value.trim(); if (!prompt) return;
+      paused = false; $("#pause").textContent = "Ⅱ";
+      if (window.__mmEngine) window.__mmEngine.applyPreset({ mode:"free", modeLabel:"自由输入", name:"自定义", prompt, reference: freeRef ? freeRef.url : undefined, faceRestoration:false });
+      $("#bottom").textContent = "自由输入 · 生成中";
+    };
+  }
+  function attachUploadedRef(url, name){
+    const item = { name: name || "自己的", url };
+    if (fileMode === "free") { freeRef = item; renderPane(); }
+    else {
+      customRefs.push(item); renderPane();
+      const m = currentMode();
+      paused = false; $("#pause").textContent = "Ⅱ";
+      if (window.__mmEngine) window.__mmEngine.applyPreset({ mode:m.key, modeLabel:m.label, name:item.name, prompt:m.prompt, reference:item.url, faceRestoration:m.faceRestoration });
+      $("#bottom").textContent = m.label + " · " + item.name;
+    }
+  }
+  $("#filePick").onchange = async (e)=>{
+    const f = e.target.files && e.target.files[0]; if (!f) return;
+    try {
+      const img = await createImageBitmap(f);
+      const scale = Math.min(1, 1024 / Math.max(img.width, img.height));
+      const cv = document.createElement("canvas"); cv.width = Math.round(img.width*scale); cv.height = Math.round(img.height*scale);
+      cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+      const blob = await new Promise(r=>cv.toBlob(r,"image/jpeg",0.88));
+      const client = new XmaxClient(new XmaxConfiguration({ apiKey, environment:"china" }));
+      const stored = await client.createStorageService().uploadImage({ data: blob, fileName:"ref-"+Date.now()+".jpg", contentType:"image/jpeg" });
+      if (!stored || !stored.url) throw new Error("上传未返回地址");
+      attachUploadedRef(stored.url, f.name.replace(/\.[^.]+$/,"").slice(0,10));
+    } catch(err) { $("#bottom").textContent = "参考图上传失败：" + (err.message || err); }
+    e.target.value = "";
   };
-  window.addEventListener("resize", ()=>{ if (started) { applyOrientation(); layoutRef(); } });
-  fetch("./outfits.json").then(r=>r.json()).then(list=>{ outfits = list; });
+
+  // ============ 美颜（对齐应用内版 20 项 + 4 预设 + 5 滤镜）============
+  function applyBeauty(){
+    const o = {};
+    BEAUTY_KEYS.forEach((k,i)=>{ o[k] = beautyVals[i]/100; });
+    o.featureProtect = 1; o.skinProtect = 1;
+    o.lut = LUTS[lutIdx][0]; o.lutInt = lutIdx ? 0.38 : 0;
+    if (window.__mmEngine) window.__mmEngine.setBeauty(o);
+  }
+  function renderBeauty(p){
+    const cats = [["全部",0],["肤质",1],["妆容",2],["美型",3]];
+    const range = beautyCat===0 ? [0,20] : beautyCat===1 ? [0,7] : beautyCat===2 ? [7,12] : [12,20];
+    p.innerHTML = `<div class="paneBox">
+      <div id="catRow">${cats.map((c,i)=>`<button class="pill${beautyCat===i?" on":""}" data-c="${i}">${c[0]}</button>`).join("")}</div>
+      <div id="presetRow">${BEAUTY_PRESETS.map((x,i)=>`<button class="pill" data-bp="${i}">${x[0]}</button>`).join("")}<button class="pill" id="beautyReset">重置</button></div>
+      <div id="lutRow">${LUTS.map((x,i)=>`<button class="pill${lutIdx===i?" on":""}" data-lut="${i}">${x[1]}</button>`).join("")}</div>
+      <div id="itemRow">${BEAUTY_NAMES.slice(range[0],range[1]).map((n,i)=>{ const k=range[0]+i; return `<button class="pill${beautySel===k?" on":""}" data-b="${k}">${beautyVals[k]>0?n+" "+beautyVals[k]:n}</button>`; }).join("")}</div>
+      <div id="sliderRow"><span>${BEAUTY_NAMES[beautySel]}</span><input id="beautySlider" type="range" min="0" max="100" value="${beautyVals[beautySel]}"/><span id="sliderVal">${beautyVals[beautySel]}</span></div>
+      <div id="beautyHint">本地 WebGL 人脸美颜，不消耗积分；效果与 iPhone 性能有关。</div>
+    </div>`;
+    p.querySelectorAll("#catRow .pill").forEach(b=>b.onclick=()=>{ beautyCat=Number(b.dataset.c); renderBeauty(p); });
+    p.querySelectorAll("[data-bp]").forEach(b=>b.onclick=()=>{
+      const pr = BEAUTY_PRESETS[Number(b.dataset.bp)];
+      beautyVals = pr[1].slice(); lutIdx = pr[2]; applyBeauty(); renderBeauty(p);
+    });
+    p.querySelectorAll("[data-lut]").forEach(b=>b.onclick=()=>{ lutIdx = Number(b.dataset.lut); applyBeauty(); renderBeauty(p); });
+    p.querySelectorAll("[data-b]").forEach(b=>b.onclick=()=>{ beautySel = Number(b.dataset.b); renderBeauty(p); });
+    $("#beautyReset").onclick = ()=>{ beautyVals.fill(0); lutIdx = 0; applyBeauty(); renderBeauty(p); };
+    $("#beautySlider").oninput = (e)=>{ beautyVals[beautySel] = Number(e.target.value); $("#sliderVal").textContent = beautyVals[beautySel]; applyBeauty(); };
+    $("#beautySlider").onchange = ()=>renderBeauty(p);
+  }
 })();
 </script>
 </body>

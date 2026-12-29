@@ -15,6 +15,8 @@
 		MM0000010000000000000001 /* LocalAssetServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = MM0000010000000000000002 /* LocalAssetServer.swift */; };
 		MM0000010000000000000003 /* MMRootViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = MM0000010000000000000004 /* MMRootViewController.swift */; };
 		MM0000010000000000000005 /* web in Resources */ = {isa = PBXBuildFile; fileRef = MM0000010000000000000006 /* web */; };
+		MM0000010000000000000007 /* NativeBeautyPipeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = MM0000010000000000000008 /* NativeBeautyPipeline.swift */; };
+		MM000001000000000000000A /* MMDrawer.swift in Sources */ = {isa = PBXBuildFile; fileRef = MM000001000000000000000B /* MMDrawer.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -52,6 +54,9 @@
 		MM0000010000000000000002 /* LocalAssetServer.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = LocalAssetServer.swift; sourceTree = "<group>"; };
 		MM0000010000000000000004 /* MMRootViewController.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = MMRootViewController.swift; sourceTree = "<group>"; };
 		MM0000010000000000000006 /* web */ = {isa = PBXFileReference; lastKnownFileType = folder; path = web; sourceTree = "<group>"; };
+		MM0000010000000000000008 /* NativeBeautyPipeline.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NativeBeautyPipeline.swift; sourceTree = "<group>"; };
+		MM0000010000000000000009 /* Runner-Bridging-Header.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = "Runner-Bridging-Header.h"; sourceTree = "<group>"; };
+		MM000001000000000000000B /* MMDrawer.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = MMDrawer.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -101,6 +106,9 @@
 				74858FAE1ED2DC5600515810 /* AppDelegate.swift */,
 				MM0000010000000000000002 /* LocalAssetServer.swift */,
 				MM0000010000000000000004 /* MMRootViewController.swift */,
+				MM0000010000000000000008 /* NativeBeautyPipeline.swift */,
+				MM000001000000000000000B /* MMDrawer.swift */,
+				MM0000010000000000000009 /* Runner-Bridging-Header.h */,
 				MM0000010000000000000006 /* web */,
 			);
 			path = Runner;
@@ -221,6 +229,8 @@
 				74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */,
 				MM0000010000000000000001 /* LocalAssetServer.swift in Sources */,
 				MM0000010000000000000003 /* MMRootViewController.swift in Sources */,
+				MM0000010000000000000007 /* NativeBeautyPipeline.swift in Sources */,
+				MM000001000000000000000A /* MMDrawer.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

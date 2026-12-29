@@ -118269,178 +118269,768 @@ ${JSON.stringify(JSON.parse(message), null, 2)}`
   };
 
   // .mm-engine-build.js
-  var cfg = window.__MM_CONFIG__ || {};
-  var port2 = cfg.port || 0;
-  var base2 = `http://127.0.0.1:${port2}`;
-  var W2 = cfg.width || 720;
-  var H2 = cfg.height || 1280;
-  var FPS = 15;
-  var client = null;
-  var realtime = null;
-  var localStream = null;
-  var paused = false;
-  var latestOutfit = null;
-  var view = null;
-  var genWrap = null;
-  var lastFetch = 0;
-  var busyFetch = false;
-  var sequence = 0;
-  var canvas = document.createElement("canvas");
-  canvas.width = W2;
-  canvas.height = H2;
-  var ctx = canvas.getContext("2d", { alpha: false });
-  var stream = canvas.captureStream(FPS);
-  var track = stream.getVideoTracks()[0];
-  var style = document.createElement("style");
-  style.textContent = "html,body{margin:0;background:transparent;overflow:hidden}#gen{position:fixed;inset:0;width:100%;height:100%;background:transparent;opacity:0;transition:opacity .18s}#gen div,#gen video{background-color:transparent!important;object-fit:cover!important;width:100%;height:100%}";
+  (() => {
+  const cfg = window.__MM_CONFIG__ || {};
+  const port = cfg.port || 0;
+  const base = `http://127.0.0.1:${port}`;
+  const BASE_W = cfg.width || 1080;
+  const BASE_H = cfg.height || 1920;
+  const FPS = cfg.fps || 30;
+  // 画面比例：portrait = 手机竖着拿是正画面（9:16）；landscape = 手机横着拿是正画面（16:9）
+  let ratio = "portrait";
+  const sizeNow = () => (ratio === "landscape" ? { w: BASE_H, h: BASE_W } : { w: BASE_W, h: BASE_H });
+  // 下行画质钉 L2（90% 尺寸 / 24fps）——浏览器版实测：Agora 下行约 3.2Mbps，L1 全尺寸会把脸碎成马赛克
+  const DOWNLINK_LEVEL = 2;
+  
+  let client = null;
+  let realtime = null;
+  let localStream = null;
+  let paused = false;
+  let latestCondition = null;
+  let localWrap = null;
+  let localView = null;
+  let view = null;
+  let genWrap = null;
+  let genHasFrames = false;
+  let genWatch = null;
+  let genDomObserver = null;
+  // 美颜强度（0~1）：肤质 = 磨皮/微细/美白/均匀/红润/白牙/亮眼/清晰；美型 = 瘦脸/大眼/瘦鼻；
+  // 保护量 featureProtect（五官保护）/ skinProtect（非肤色保护）默认 1。
+  // 由本地渲染层 __mmBeauty 做「只作用在人脸」的 WebGL 多 pass 处理（MediaPipe 人脸关键点 + 皮肤/五官遮罩），不碰背景。
+  let beauty = {
+    smoothness: 0, micro: 0, lightening: 0, even: 0, redness: 0, teeth: 0, eyeBright: 0, sharpness: 0,
+    lipstick: 0, blush: 0, eyeshadow: 0, eyebrow: 0, lens: 0,
+    aegyo: 0, eyeliner: 0, contour: 0, highlight: 0,
+    slim: 0, eyes: 0, nose: 0, vface: 0, small: 0, cheekbone: 0, chin: 0, forehead: 0, eyeDist: 0, mouthSize: 0, smile: 0,
+    featureProtect: 1, skinProtect: 1, lut: "none", lutInt: 0,
+  };
+  
+  const dbg = { log: [], stateBound: false };
+  const pushLog = (t) => {
+    dbg.log.push(`${Math.round(performance.now())}ms ${t}`);
+    if (dbg.log.length > 80) dbg.log.shift();
+  };
+  
+  const style = document.createElement("style");
+  // 对齐电脑/网页版 LiveScreen 的两层结构：
+  // 底层原始镜头 = 原生 TextureView（常驻在 WebView 下层，整个会话从不卸载）；
+  // #gen = 叠上去的生成层，默认透明，只有浏览器确认新帧真的上屏才淡入（绝不拿黑底顶着）。
+  style.textContent =
+    "html,body{margin:0;background:transparent;overflow:hidden}" +
+    // 全屏铺满、不留黑边（cover：按屏幕填满，多出的边裁掉）
+    "#local,#gen{position:fixed;inset:0;width:100%;height:100%;overflow:hidden;background:transparent}" +
+    "#local{z-index:1}#gen{z-index:2;background:transparent;opacity:0;transition:opacity .18s ease}" +
+    "#local>div,#gen>div{width:100%!important;height:100%!important}" +
+    "#local div,#gen div{background-color:transparent!important}" +
+    "#local video,#gen video{object-fit:cover!important;width:100%!important;height:100%!important}";
   document.head.appendChild(style);
+  
   function callBridge(name, value) {
     try {
       if (window.mmBridge && typeof window.mmBridge[name] === "function") {
-        window.mmBridge[name](value);
+        // 无参方法（onPreview）必须真的不传参，多传一个 undefined 会被 JS 桥当成调用失败吞掉
+        if (arguments.length > 1) window.mmBridge[name](value);
+        else window.mmBridge[name]();
       } else if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.mmBridge) {
         window.webkit.messageHandlers.mmBridge.postMessage({ type: name, value });
       }
-    } catch (_2) {
-    }
+    } catch (_) {}
   }
-  function showGen(remoteTrack) {
-    if (!remoteTrack) return;
-    hideGen();
-    view = new XmaxRealtimeVideoView({
-      videoContentMode: VideoContentMode.fill,
-      fadeInDurationMs: 180
-    });
-    genWrap = document.createElement("div");
-    genWrap.id = "gen";
-    genWrap.appendChild(view.element);
-    document.body.appendChild(genWrap);
-    view.track = remoteTrack;
-    const video = view.videoElement;
-    const reveal = () => {
-      if (video.readyState >= 2 && video.videoWidth > 0) genWrap.style.opacity = "1";
-    };
-    if (typeof video.requestVideoFrameCallback === "function") {
-      const pump = () => {
-        reveal();
-        if (genWrap && genWrap.style.opacity !== "1") video.requestVideoFrameCallback(pump);
-      };
-      video.requestVideoFrameCallback(pump);
-    }
-    ["loadeddata", "playing", "canplay"].forEach((evt) => video.addEventListener(evt, reveal));
-    reveal();
-  }
-  function hideGen() {
-    if (view) {
-      try {
-        view.track = void 0;
-      } catch (_2) {
-      }
-      view = null;
-    }
-    if (genWrap) genWrap.remove();
-    genWrap = null;
-  }
+  
   function ensureClient() {
     if (client) return client;
     client = new XmaxClient(
       new XmaxConfiguration({
         apiKey: cfg.apiKey || "PLACEHOLDER_KEY",
-        environment: "china"
-      })
+        environment: "china",
+      }),
     );
     return client;
   }
+  
   function readCredits() {
     if (!cfg.apiKey) return;
-    ensureClient().getCreditBalance().then((b2) => callBridge("onCredits", Number(b2.currentBalance) || 0)).catch(() => {
-    });
+    ensureClient()
+      .getCreditBalance()
+      .then((b) => callBridge("onCredits", Number(b.currentBalance) || 0))
+      .catch(() => {});
   }
-  async function ensureLocal() {
-    if (localStream) return localStream;
+  
+  function ensureRealtime() {
     if (!realtime) {
       realtime = ensureClient().createRealtimeManager(
         new RealtimeConfiguration({
           model: cfg.model || "x2.2",
-          isAdaptiveQualityEnabled: false
-        })
+          isAdaptiveQualityEnabled: false,
+        }),
       );
     }
-    localStream = await realtime.createExternalVideoStream({
-      videoTrack: track,
-      videoFormat: new RealtimeVideoFormat({ width: W2, height: H2, fps: FPS })
-    });
-    return localStream;
+    return realtime;
   }
-  async function pollFrame() {
-    if (busyFetch || paused || Date.now() - lastFetch < 1e3 / FPS) return;
-    busyFetch = true;
-    lastFetch = Date.now();
-    try {
-      const res = await fetch(`${base2}/frame.jpg?n=${++sequence}`, { cache: "no-store" });
-      if (!res.ok) return;
-      const blob2 = await res.blob();
-      const bmp = await createImageBitmap(blob2);
-      if (bmp.width === W2 && bmp.height === H2) {
-        ctx.drawImage(bmp, 0, 0);
-      } else {
-        const scale = Math.max(W2 / bmp.width, H2 / bmp.height);
-        const dw = bmp.width * scale;
-        const dh = bmp.height * scale;
-        ctx.drawImage(bmp, (W2 - dw) / 2, (H2 - dh) / 2, dw, dh);
-      }
-      bmp.close();
-    } catch (_2) {
-    } finally {
-      busyFetch = false;
+  
+  /** 美颜渲染层的画面来源：生成层就绪就取生成画面，否则取本地预览（前置要镜像）。 */
+  function beautySource() {
+    const gv = view?.videoElement;
+    if (genWrap && gv && gv.readyState >= 2 && gv.videoWidth > 0) return { video: gv, mirror: false };
+    const lv = localView?.videoElement;
+    if (lv && lv.readyState >= 2 && lv.videoWidth > 0) return { video: lv, mirror: true };
+    return null;
+  }
+  
+  /** 本地预览：用 SDK 的渲染组件播放摄像头轨（前置镜像只影响显示，不影响上传）。 */
+  function showLocal(track) {
+    if (!track) return;
+    if (!localWrap) {
+      localWrap = document.createElement("div");
+      localWrap.id = "local";
+      document.body.appendChild(localWrap);
     }
+    if (localView) {
+      try { localView.track = undefined; } catch (_) {}
+      localView = null;
+      localWrap.innerHTML = "";
+    }
+    localView = new XmaxRealtimeVideoView({ videoContentMode: VideoContentMode.fill, fadeInDurationMs: 0 });
+    localView.isMirrored = true;
+    localWrap.appendChild(localView.element);
+    localView.track = track;
+    pushLog("showLocal");
   }
-  window.__mmEngine = {
-    applyOutfit(index2) {
-      fetch(`${base2}/outfits.json`).then((r2) => r2.json()).then((list) => {
-        latestOutfit = { ...list[index2] || list[0], index: index2 };
-        if (!cfg.apiKey || paused) return;
-        return ensureLocal().then(
-          (local) => realtime.startGeneration({
-            localStream: local,
-            faceRestoration: true,
-            context: new RealtimeContext({
-              prompt: latestOutfit.prompt,
-              referencePath: latestOutfit.reference || void 0
-            })
-          })
-        );
-      }).then((remote) => {
-        if (remote) {
-          showGen(remote.videoTrack);
-          readCredits();
-          callBridge("onStatus", `\u865A\u62DF\u6362\u88C5 \xB7 ${latestOutfit.name}`);
+  
+  /** 生成层「真的有画面」才淡入：只认浏览器确认上屏的帧，绝不用定时器硬露黑底。 */
+  function revealGen() {
+    if (genHasFrames || !genWrap) return;
+    const v = view && view.videoElement;
+    if (!v || v.readyState < 2 || v.videoWidth <= 0) return;
+    genHasFrames = true;
+    genWrap.style.opacity = "1";
+    pushLog("gen revealed (fresh frame)");
+  }
+  
+  function stopGenWatch() {
+    const w = genWatch;
+    if (!w) return;
+    w.video.removeEventListener("loadeddata", w.onFresh);
+    w.video.removeEventListener("playing", w.onFresh);
+    w.video.removeEventListener("canplay", w.onFresh);
+    if (w.handle && typeof w.video.cancelVideoFrameCallback === "function") {
+      try { w.video.cancelVideoFrameCallback(w.handle); } catch (_) {}
+    }
+    genWatch = null;
+  }
+  
+  /** 盯住当前 #gen 里的 <video>：SDK 异步挂节点、或换轨复用节点时都要重新绑定首帧监听。 */
+  function watchGenVideo() {
+    const v = view && view.videoElement;
+    if (!v || (genWatch && genWatch.video === v)) return;
+    stopGenWatch();
+    const onFresh = () => revealGen();
+    v.addEventListener("loadeddata", onFresh);
+    v.addEventListener("playing", onFresh);
+    v.addEventListener("canplay", onFresh);
+    const req = v.requestVideoFrameCallback;
+    let handle = 0;
+    const pump = () => {
+      if (!genWrap || genHasFrames || !genWatch || genWatch.video !== v) return;
+      if (v.readyState >= 2 && v.videoWidth > 0) revealGen();
+      else if (typeof req === "function") handle = req.call(v, pump);
+    };
+    if (typeof req === "function") handle = req.call(v, pump);
+    genWatch = { video: v, onFresh, handle };
+  }
+  
+  /**
+   * 换装只换轨：#gen 容器与 SDK 视图常驻不重建，底层原生原片一直在出帧。
+   * 任何 track 变化都先归零透明（露出底层原片），等 requestVideoFrameCallback / 新帧事件
+   * 确认新帧上屏才淡入 —— 与电脑版 applyReference + genLayer 完全同一套时序。
+   */
+  function showGen(remoteTrack) {
+    if (!remoteTrack) return;
+    pushLog("showGen");
+    genHasFrames = false;
+    if (!genWrap) {
+      genWrap = document.createElement("div");
+      genWrap.id = "gen";
+      document.body.appendChild(genWrap);
+      genDomObserver = new MutationObserver(() => watchGenVideo());
+      genDomObserver.observe(genWrap, { childList: true, subtree: true });
+    }
+    genWrap.style.opacity = "0";
+    if (!view) {
+      view = new XmaxRealtimeVideoView({
+        videoContentMode: VideoContentMode.fill,
+        fadeInDurationMs: 0,
+      });
+      genWrap.appendChild(view.element);
+    }
+    try { view.track = remoteTrack; } catch (e) { pushLog("bind gen track fail " + (e?.message || e)); }
+    // 关键：换轨后不立刻读 readyState（video 元素复用时里面还是旧帧/黑底），只等新帧信号。
+    watchGenVideo();
+  }
+  
+  function hideGen() {
+    genHasFrames = false;
+    stopGenWatch();
+    if (view) {
+      try { view.track = undefined; } catch (_) {}
+    }
+    // 容器与视图常驻，不 remove：暂停/恢复/换装不再删视图重建
+    if (genWrap) genWrap.style.opacity = "0";
+  }
+  
+  /** 暂停时先渐隐再撤轨：这 180ms 里底层常驻原片一直在出帧，所以不会黑。 */
+  async function fadeOutGen() {
+    if (genWrap && genWrap.style.opacity === "1") genWrap.style.opacity = "0";
+    if (genHasFrames) await new Promise((r) => setTimeout(r, 180));
+    hideGen();
+  }
+  
+  /** 等会话真正进入 Generating 再钉下行档位（早了会被 SDK 以 INVALID_CONFIGURATION 拒绝）。 */
+  async function pinDownlink(rt) {
+    if (!rt || typeof rt.setDownlinkQualityLevel !== "function") return;
+    const deadline = Date.now() + 2500;
+    while (Date.now() < deadline) {
+      if (realtime !== rt || paused) return;
+      const state = rt.currentState?.connectionState;
+      if (state === "Generating") {
+        try {
+          await rt.setDownlinkQualityLevel(DOWNLINK_LEVEL);
+          pushLog("downlink pinned L" + DOWNLINK_LEVEL);
+          return;
+        } catch (e) {
+          pushLog("pin fail " + (e?.message || e));
+          await new Promise((r) => setTimeout(r, 300));
         }
-      }).catch(
-        (err2) => callBridge("onStatus", `\u865A\u62DF\u6362\u88C5 \xB7 ${latestOutfit?.name || ""}\uFF08${err2?.message || "\u7B49\u5F85\u7F51\u7EDC"}\uFF09`)
-      );
-    },
-    setPaused(value) {
-      paused = !!value;
-      if (paused) {
-        hideGen();
-        if (realtime && realtime.currentState?.connectionState === RealtimeConnectionState.generating) {
+        continue;
+      }
+      await new Promise((r) => setTimeout(r, 120));
+    }
+  }
+  
+  // ── 路线 A：原生 Bebebus 管线桥接（H.264 流 → WebCodecs 硬解 → canvas.captureStream → createExternalVideoStream）──
+  let nativeBridgePromise = null;
+  let nativeBridgeState = null;
+  
+  function setNativeCovered(covered) {
+    // 底层原生 TextureView 已常驻在 WebView 下层，生成层靠网页内 opacity 叠加；
+    // 保留桥方法仅作兼容，不再切换原生 Surface 可见性。
+    pushLog("nativeCovered " + (covered ? "1" : "0") + " (no-op)");
+  }
+  
+  function hex2(n) { return (n & 0xff).toString(16).padStart(2, "0"); }
+  
+  /** 从 Annex-B CSD 里找 SPS NAL，提取 profile/compatibility/level 拼 WebCodecs codec 字符串。 */
+  function codecFromSps(csd) {
+    let i = 0;
+    while (i + 8 < csd.length) {
+      if (csd[i] === 0 && csd[i + 1] === 0) {
+        let off = -1;
+        if (csd[i + 2] === 1) off = i + 3;
+        else if (csd[i + 2] === 0 && csd[i + 3] === 1) off = i + 4;
+        if (off >= 0 && off + 4 <= csd.length) {
+          if ((csd[off] & 0x1f) === 7) {
+            return "avc1." + hex2(csd[off + 1]) + hex2(csd[off + 2]) + hex2(csd[off + 3]);
+          }
+          i = off + 4;
+          continue;
+        }
+      }
+      i++;
+    }
+    return "avc1.420028";
+  }
+  
+  function ensureNativeBridge() {
+    if (nativeBridgePromise) return nativeBridgePromise;
+    nativeBridgePromise = (async () => {
+      // 等原生编码器与处理器就绪
+      for (let i = 0; i < 60; i++) {
+        try {
+          const r = await fetch(base + "/native-beauty-status", { cache: "no-store" });
+          const j = await r.json();
+          if (j && j.encoder === "ok" && j.processorReady) break;
+        } catch (_) {}
+        await new Promise((r) => setTimeout(r, 250));
+      }
+      const cv = document.createElement("canvas");
+      cv.width = sizeNow().w;
+      cv.height = sizeNow().h;
+      const ctx = cv.getContext("2d", { alpha: false });
+      ctx.fillStyle = "#000";
+      ctx.fillRect(0, 0, cv.width, cv.height);
+  
+      let decoder = null;
+      let configured = false;
+      let codecStr = "avc1.420028";
+      let lastSpsSig = "";
+      let outPts = -1;
+      let sawKey = false;
+      let waitForKey = false;
+      let decodedFrames = 0;
+      const state = { cv, ctx, track: null, decodedFrames: 0, codec: "", err: "" };
+      nativeBridgeState = state;
+  
+      function makeDecoder() {
+        return new VideoDecoder({
+          output(vf) {
+            try {
+              ctx.drawImage(vf, 0, 0, cv.width, cv.height);
+              decodedFrames++;
+              state.decodedFrames = decodedFrames;
+            } catch (_) {
+            } finally {
+              try { vf.close(); } catch (_) {}
+            }
+          },
+          error(e) {
+            state.err = String((e && e.message) || e);
+            pushLog("native h264 decode err " + state.err);
+          },
+        });
+      }
+      decoder = makeDecoder();
+      const configureFresh = (codec) => {
+        if (!decoder || decoder.state === "closed") decoder = makeDecoder();
+        try { decoder.reset(); } catch (_) {}
+        codecStr = codec;
+        state.codec = codec;
+        decoder.configure({ codec: codecStr, optimizeForLatency: true });
+        configured = true;
+        sawKey = false;
+        waitForKey = false;
+      };
+  
+      const ms = cv.captureStream(FPS);
+      const track = ms.getVideoTracks()[0];
+      state.track = track;
+  
+      // 拉流循环（后台持续运行）
+      (async () => {
+        let acc = new Uint8Array(0);
+        while (true) {
           try {
-            realtime.pauseGeneration?.();
-          } catch (_2) {
+            const resp = await fetch(base + "/beauty-h264", { cache: "no-store" });
+            if (!resp.ok || !resp.body) throw new Error("h264 http " + resp.status);
+            const reader = resp.body.getReader();
+            acc = new Uint8Array(0);
+            while (true) {
+              const { value, done } = await reader.read();
+              if (done) break;
+              if (value && value.length) {
+                const next = new Uint8Array(acc.length + value.length);
+                next.set(acc, 0);
+                next.set(value, acc.length);
+                acc = next;
+              }
+              while (acc.length >= 17) {
+                const dv = new DataView(acc.buffer, acc.byteOffset, acc.byteLength);
+                const type = dv.getUint8(0);
+                const w = dv.getUint16(1);
+                const h = dv.getUint16(3);
+                const ptsUs = dv.getUint32(5) * 4294967296 + dv.getUint32(9);
+                const len = dv.getUint32(13);
+                if (len > 24 * 1024 * 1024) { acc = acc.subarray(1); continue; }
+                if (acc.length < 17 + len) break;
+                const payload = acc.subarray(17, 17 + len);
+                acc = acc.subarray(17 + len);
+                if (type === 0) {
+                  if (w > 0 && h > 0 && (cv.width !== w || cv.height !== h)) { cv.width = w; cv.height = h; }
+                  const nextCodec = codecFromSps(payload);
+                  let sig = w + "x" + h + ":";
+                  for (let si = 0; si < Math.min(payload.length, 48); si++) sig += payload[si].toString(16);
+                  const needReconf = !configured || sig !== lastSpsSig || nextCodec !== codecStr ||
+                    !decoder || decoder.state === "closed" || decoder.state === "unconfigured";
+                  lastSpsSig = sig;
+                  if (needReconf) {
+                    try {
+                      configureFresh(nextCodec);
+                    } catch (e1) {
+                      try { configureFresh("avc1.420028"); } catch (e2) {
+                        state.err = "configure fail " + (e2?.message || e2);
+                      }
+                    }
+                  }
+                } else if (decoder && decoder.state === "closed") {
+                  // 解码器因偶发错误关闭时自动重建，不永久卡死
+                  try { configureFresh(codecStr); } catch (_) {}
+                } else if (configured && decoder && decoder.state === "configured") {
+                  if (!sawKey && type !== 2) continue;
+                  // 队列积压时等到下一个关键帧再恢复解码：不能随手丢 P/B 帧，
+                  // 否则参考链断裂会解出马赛克/撕裂帧，再被 canvas.captureStream 送上行 = 花屏。
+                  if (type !== 2) {
+                    if (decoder.decodeQueueSize > 10) waitForKey = true;
+                    if (waitForKey) continue;
+                  }
+                  try {
+                    // 管线重启后新编码器 pts 从 0 重新计：对外保持严格单调递增时间戳，防解码器乱序/卡死
+                    const ts = ptsUs > outPts ? ptsUs : outPts + Math.round(1000000 / FPS);
+                    outPts = ts;
+                    decoder.decode(new EncodedVideoChunk({
+                      type: type === 2 ? "key" : "delta",
+                      timestamp: ts,
+                      duration: Math.round(1000000 / FPS),
+                      data: payload,
+                    }));
+                    if (type === 2) { sawKey = true; waitForKey = false; }
+                  } catch (de) {
+                    state.err = String((de && de.message) || de);
+                  }
+                }
+              }
+            }
+          } catch (pe) {
+            pushLog("native h264 pump retry " + ((pe && pe.message) || pe));
+            await new Promise((r) => setTimeout(r, 500));
           }
         }
-      } else if (latestOutfit) {
-        this.applyOutfit(latestOutfit.index ?? 0);
+      })();
+  
+      // 等到至少解出第一帧（最多 4s），保证外部轨一开始就是真实画面
+      const deadline = Date.now() + 4000;
+      while (decodedFrames < 1 && Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, 80));
+      }
+      pushLog("native bridge ready decoded=" + decodedFrames + " codec=" + codecStr);
+      return state;
+    })().catch((e) => {
+      nativeBridgePromise = null;
+      throw e;
+    });
+    return nativeBridgePromise;
+  }
+  
+  window.__mmNativeBridge = () => nativeBridgeState
+    ? { w: nativeBridgeState.cv.width, h: nativeBridgeState.cv.height, decodedFrames: nativeBridgeState.decodedFrames, codec: nativeBridgeState.codec, err: nativeBridgeState.err }
+    : null;
+  
+  /**
+   * 摄像头采集：路线 A 下摄像头由原生 Camera2 独占，经 Bebebus 原生引擎处理后用外部视频轨接入 SDK；
+   * 非原生模式沿用原有 SDK 直采 getUserMedia。
+   */
+  /**
+   * 本地摄像头源：路线 A 为原生 Bebebus 外部视频轨，非原生模式为 SDK 直采。
+   * 30fps 连续帧直进编码器，不再经过「原生 JPEG → 本地 HTTP → canvas → captureStream」。
+   */
+  async function ensureLocal() {
+    if (localStream) return localStream;
+    const rt = ensureRealtime();
+    const sz = sizeNow();
+    if (cfg.nativeBeauty && typeof VideoDecoder !== "undefined") {
+      try {
+        const nb = await ensureNativeBridge();
+        if (!nb.track || nb.track.readyState !== "live") throw new Error("native track not live");
+        const w = nb.cv.width, h = nb.cv.height;
+        localStream = await rt.createExternalVideoStream({
+          videoTrack: nb.track,
+          videoFormat: new RealtimeVideoFormat({ width: w, height: h, fps: FPS }),
+        });
+        setNativeCovered(false);
+        pushLog(`local ready (native bebebus external) ${w}x${h}@${FPS}`);
+        return localStream;
+      } catch (e) {
+        pushLog("native local fail " + (e?.message || e));
+        // 原生摄像头独占着镜头时不能盲目 getUserMedia（会报设备占用），先释放原生相机再回退
+        callBridge("releaseNativeBeauty", "1");
+        await new Promise((r) => setTimeout(r, 600));
       }
     }
+    localStream = await rt.createLocalCameraStream({
+      videoFormat: new RealtimeVideoFormat({ width: sz.w, height: sz.h, fps: FPS }),
+      position: "front",
+      rotation: 0,
+      useMicrophone: !!cfg.useMicrophone,
+      enableFrameValidation: true,
+    });
+    showLocal(localStream.videoTrack);
+    const s = localStream?.videoTrack?.mediaStreamTrack?.getSettings?.();
+    pushLog("local ready " + (s ? `${s.width}x${s.height}@${s.frameRate}` : ""));
+    return localStream;
+  }
+  
+  async function startCondition(condition) {
+    latestCondition = condition;
+    if (!cfg.apiKey || paused) return;
+    const local = await ensureLocal();
+    const rt = realtime;
+    if (!rt) return;
+    if (!dbg.stateBound) {
+      dbg.stateBound = true;
+      try {
+        rt.setStateListener((s) => pushLog(`state ${s?.connectionState || "?"}${s?.taskID ? " #" + String(s.taskID).slice(0, 6) : ""}${s?.reason ? " " + (s.reason.kind || s.reason.message || "") : ""}`));
+      } catch (_) {}
+    }
+    pushLog("startGeneration");
+    const remote = await rt.startGeneration({
+      localStream: local,
+      faceRestoration: !!condition.faceRestoration,
+      context: new RealtimeContext({
+        prompt: condition.prompt,
+        referencePath: condition.reference || undefined,
+      }),
+    });
+    pushLog(`startGeneration ok remote=${!!remote}`);
+    if (remote && rt === realtime && !paused) {
+      showGen(remote.videoTrack);
+      void pinDownlink(rt);
+      readCredits();
+      callBridge("onStatus", `${condition.modeLabel || ""} · ${condition.name || ""}`.trim());
+    }
+  }
+  
+  function applyCondition(condition) {
+    return Promise.resolve()
+      .then(() => startCondition(condition))
+      .catch((err) =>
+        callBridge(
+          "onStatus",
+          `${condition.modeLabel || ""} · ${condition.name || ""}（${err?.message || "等待网络"}）`.trim(),
+        ),
+      );
+  }
+  
+  async function boot() {
+    try {
+      await ensureLocal();
+    } catch (e) {
+      pushLog("boot fail " + (e?.message || e));
+      callBridge("onStatus", `摄像头打开失败：${e?.message || e}`);
+    }
+  }
+  
+  /** 把用户自己选的参考图（由原生写到本地 /custom-ref.jpg?id=xxx）传到云端存储，回传地址给原生。 */
+  async function uploadCustomRef(id) {
+    const key = String(id || "");
+    try {
+      const res = await fetch(`${base}/custom-ref.jpg?id=${encodeURIComponent(key)}`, { cache: "no-store" });
+      if (!res.ok) throw new Error("读取参考图失败");
+      const blob = await res.blob();
+      const stored = await ensureClient()
+        .createStorageService()
+        .uploadImage({ data: blob, fileName: `ref-${key}.jpg`, contentType: "image/jpeg" });
+      const url = stored && stored.url;
+      if (!url) throw new Error("上传未返回地址");
+      pushLog("ref uploaded " + key);
+      callBridge("onRefUploaded", JSON.stringify({ id: key, url }));
+    } catch (e) {
+      pushLog("ref upload fail " + (e?.message || e));
+      callBridge("onRefUploaded", JSON.stringify({ id: key, url: "" }));
+    }
+  }
+  
+  window.__mmEngine = {
+    setGenRect(x, y, w, h) {
+      const s = document.documentElement.style;
+      s.setProperty("--gx", `${x}px`);
+      s.setProperty("--gy", `${y}px`);
+      s.setProperty("--gw", `${w}px`);
+      s.setProperty("--gh", `${h}px`);
+    },
+  
+    /** 原生传入 JSON：{ mode, modeLabel, name, prompt, reference, faceRestoration } */
+    applyPreset(json) {
+      let condition;
+      try {
+        condition = typeof json === "string" ? JSON.parse(json) : json;
+      } catch (_) {
+        return;
+      }
+      // 暂停中换预设 = 直接恢复生成（带新的预设条件）
+      paused = false;
+      return applyCondition(condition);
+    },
+  
+    /** 上传用户自选参考图（原生选图后调用）：{ id } → 云端地址经 onRefUploaded 回传 */
+    uploadCustomRef(id) {
+      return uploadCustomRef(id);
+    },
+  
+    /** 美颜 v3：肤质 8 + 妆容 4 + 美型 3 + LUT 滤镜（lut 名称 + lutInt 强度）+ 保护量默认 1。 */
+    setBeauty(opts) {
+      const o = opts || {};
+      const c = (v) => Math.max(0, Math.min(1, Number(v) || 0));
+      const prot = (v) => (v === undefined || v === null || v === "" ? 1 : Math.max(0, Math.min(1, Number(v) || 0)));
+      beauty = {
+        smoothness: c(o.smoothness),
+        micro: c(o.micro),
+        lightening: c(o.lightening),
+        even: c(o.even),
+        redness: c(o.redness),
+        teeth: c(o.teeth),
+        eyeBright: c(o.eyeBright),
+        sharpness: c(o.sharpness),
+        lipstick: c(o.lipstick),
+        blush: c(o.blush),
+        eyeshadow: c(o.eyeshadow),
+        eyebrow: c(o.eyebrow),
+        lens: c(o.lens),
+        aegyo: c(o.aegyo),
+        eyeliner: c(o.eyeliner),
+        contour: c(o.contour),
+        highlight: c(o.highlight),
+        slim: c(o.slim),
+        eyes: c(o.eyes),
+        nose: c(o.nose),
+        vface: c(o.vface),
+        small: c(o.small),
+        cheekbone: c(o.cheekbone),
+        chin: c(o.chin),
+        forehead: c(o.forehead),
+        eyeDist: c(o.eyeDist),
+        mouthSize: c(o.mouthSize),
+        smile: c(o.smile),
+        featureProtect: prot(o.featureProtect),
+        skinProtect: prot(o.skinProtect),
+        lut: o.lut === undefined || o.lut === null || o.lut === "" ? "none" : String(o.lut),
+        lutInt: c(o.lutInt),
+      };
+      try { window.__mmBeauty && window.__mmBeauty.setParams(beauty); } catch (e) { pushLog("beauty fail " + (e?.message || e)); }
+      pushLog("beauty " + JSON.stringify(beauty));
+    },
+  
+    /** 画面比例切换：竖屏 / 横屏。整场重开（同手机版换画幅）：重建摄像头轨；原本在生成就按原条件重新开始。 */
+    async setRatio(mode) {
+      const next = mode === "landscape" ? "landscape" : "portrait";
+      if (ratio === next) return;
+      ratio = next;
+      pushLog("ratio " + next);
+      if (cfg.nativeBeauty) {
+        try { callBridge("nativeBeautyRatio", next); } catch (_) {}
+        try { await realtime?.disconnect?.(); } catch (_) {}
+        hideGen();
+        if (latestCondition && !paused) applyCondition(latestCondition);
+        return;
+      }
+      try {
+        if (localView) { try { localView.track = undefined; } catch (_) {} localView = null; }
+        if (localWrap) localWrap.innerHTML = "";
+        try { realtime?.stopLocalStream?.(); } catch (_) {}
+        try { await realtime?.close?.(); } catch (_) {}
+        realtime = null;
+        localStream = null;
+        dbg.stateBound = false;
+        hideGen();
+        await ensureLocal();
+        if (latestCondition && !paused) applyCondition(latestCondition);
+      } catch (e) {
+        pushLog("ratio fail " + (e?.message || e));
+        callBridge("onStatus", "切换比例失败：" + (e?.message || e));
+      }
+    },
+  
+    /** 兼容旧调用：按 /outfits.json 的下标应用。 */
+    applyOutfit(index) {
+      return fetch(`${base}/outfits.json`)
+        .then((r) => r.json())
+        .then((list) => {
+          const item = { ...(list[index] || list[0]), index };
+          paused = false;
+          return applyCondition({
+            mode: "clothx",
+            modeLabel: "虚拟试衣",
+            name: item.name,
+            prompt: item.prompt,
+            reference: item.reference,
+            faceRestoration: true,
+          });
+        });
+    },
+  
+    setApiKey(key) {
+      cfg.apiKey = String(key || "");
+      client = null;
+      readCredits();
+    },
+  
+    setModel(id) {
+      if (!id || cfg.model === id) return;
+      cfg.model = id;
+      try { realtime?.stopLocalStream?.(); } catch (_) {}
+      try { realtime?.close?.(); } catch (_) {}
+      realtime = null;
+      localStream = null;
+      if (localView) { try { localView.track = undefined; } catch (_) {} localView = null; }
+      if (localWrap) localWrap.innerHTML = "";
+      if (latestCondition && !paused) applyCondition(latestCondition);
+    },
+  
+    /**
+     * 暂停 = 只停特效（对应浏览器版 pauseGeneration）：
+     * 渐隐撤掉生成层 → realtime.disconnect()（停生成任务 + 离开房间 = 停计费）。
+     * 本地摄像头采集与预览都不停 → 画面继续动，只是没有特效。
+     */
+    async setPaused(value) {
+      const want = !!value;
+      if (paused === want) return;
+      paused = want;
+      pushLog("setPaused " + want);
+      if (want) {
+        await fadeOutGen();
+        const rt = realtime;
+        try { await rt?.disconnect?.(); } catch (_) {}
+        pushLog("paused");
+      } else if (latestCondition) {
+        applyCondition(latestCondition);
+      }
+    },
   };
-  setInterval(pollFrame, 1e3 / FPS);
+  
+  window.__mmDebug = {
+    get paused() { return paused; },
+    get realtime() { return realtime; },
+    get state() { return realtime?.currentState || null; },
+    get localStream() { return localStream; },
+    stats() { return { log: dbg.log.slice() }; },
+    beauty() { return { values: { ...beauty }, render: window.__mmBeauty ? window.__mmBeauty.status() : null }; },
+    camera() {
+      const g = localStream?.videoTrack?.mediaStreamTrack;
+      const v = localView?.videoElement;
+      return {
+        track: g ? { rs: g.readyState, muted: g.muted, s: g.getSettings ? g.getSettings() : null } : null,
+        view: v ? { rs: v.readyState, w: v.videoWidth, h: v.videoHeight, t: +v.currentTime.toFixed(2), p: v.paused } : null,
+      };
+    },
+    video() {
+      const v = view?.videoElement;
+      return v ? { rs: v.readyState, w: v.videoWidth, h: v.videoHeight, t: +v.currentTime.toFixed(2), p: v.paused } : null;
+    },
+    gen() {
+      return { hasFrames: genHasFrames, opacity: genWrap ? genWrap.style.opacity : null, video: this.video() };
+    },
+    /** 零积分布局验证：用本地 canvas 轨模拟云端远端轨，检验换装/暂停层叠时序。 */
+    simulateSwap(label) {
+      const cv = document.createElement("canvas");
+      cv.width = 540;
+      cv.height = 960;
+      const cx = cv.getContext("2d");
+      let n = 0;
+      const draw = () => {
+        n++;
+        cx.fillStyle = `hsl(${((n * 4) % 360)}, 70%, 52%)`;
+        cx.fillRect(0, 0, cv.width, cv.height);
+        cx.fillStyle = "#fff";
+        cx.font = "bold 72px sans-serif";
+        cx.fillText(String(label || "SIM") + " " + n, 40, 140);
+      };
+      draw();
+      setInterval(draw, 33);
+      const track = cv.captureStream(30).getVideoTracks()[0];
+      showGen({ id: "sim-" + Date.now(), mediaStreamTrack: track });
+      return true;
+    },
+    clearSim() {
+      hideGen();
+      return true;
+    },
+  };
+  
+  try {
+    if (!cfg.nativeBeauty && window.__mmBeauty) window.__mmBeauty.init({ getSource: beautySource, log: pushLog });
+  } catch (e) {
+    pushLog("beauty layer init fail " + (e?.message || e));
+  }
+  boot();
   readCredits();
-  setInterval(readCredits, 6e4);
+  setInterval(readCredits, 60000);
+  
+  })();
 })();
-/*! Bundled license information:
-
-agora-rtc-sdk-ng/AgoraRTC_N-production.js:
-  (*! formdata-polyfill. MIT License. Jimmy W?rting <https://jimmy.warting.se/opensource> *)
-*/

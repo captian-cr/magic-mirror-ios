@@ -1,0 +1,331 @@
+{
+  "modes": [
+    {
+      "presets": [
+        {
+          "name": "糖果少女",
+          "prompt": "视频中角色替换成参考图中角色",
+          "reference": "https://cdn.22duck.cn/images/playground/charx/charx_image21.png?v=32&presetVersion=20261030",
+          "thumb": "https://cdn.22duck.cn/images/playground/charx/charx_image21.png?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+        },
+        {
+          "name": "大眼萌妹",
+          "prompt": "视频中角色替换成参考图中角色",
+          "reference": "https://cdn.22duck.cn/images/playground/charx/charx_image2.jpeg?v=32&presetVersion=20261030",
+          "thumb": "https://cdn.22duck.cn/images/playground/charx/charx_image2.jpeg?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+        },
+        {
+          "name": "西装青年",
+          "prompt": "视频中角色替换成参考图中角色",
+          "reference": "https://cdn.22duck.cn/images/playground/charx/charx_image22.png?v=32&presetVersion=20261030",
+          "thumb": "https://cdn.22duck.cn/images/playground/charx/charx_image22.png?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+        },
+        {
+          "name": "短发酷姐",
+          "prompt": "视频中角色替换成参考图中角色",
+          "reference": "https://cdn.22duck.cn/images/playground/charx/charx_image23.jpeg?v=32&presetVersion=20261030",
+          "thumb": "https://cdn.22duck.cn/images/playground/charx/charx_image23.jpeg?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+        },
+        {
+          "name": "唯美少女",
+          "prompt": "视频中角色替换成参考图中角色",
+          "reference": "https://cdn.22duck.cn/images/playground/charx/charx_image24.png?v=32&presetVersion=20261030",
+          "thumb": "https://cdn.22duck.cn/images/playground/charx/charx_image24.png?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+        },
+        {
+          "name": "动漫少女",
+          "prompt": "视频中角色替换成参考图中角色",
+          "reference": "https://cdn.22duck.cn/images/playground/charx/charx_image25.jpeg?v=32&presetVersion=20261030",
+          "thumb": "https://cdn.22duck.cn/images/playground/charx/charx_image25.jpeg?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+        },
+        {
+          "name": "潮流少年",
+          "prompt": "视频中角色替换成参考图中角色",
+          "reference": "https://cdn.22duck.cn/images/playground/charx/charx_image26.png?v=32&presetVersion=20261030",
+          "thumb": "https://cdn.22duck.cn/images/playground/charx/charx_image26.png?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+        },
+        {
+          "name": "科技鸭",
+          "prompt": "视频中角色替换成参考图中角色",
+          "reference": "https://cdn.22duck.cn/images/playground/charx/charx_image27.png?v=32&presetVersion=20261030",
+          "thumb": "https://cdn.22duck.cn/images/playground/charx/charx_image27.png?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+        },
+        {
+          "name": "外星小猫",
+          "prompt": "视频中角色替换成参考图中角色",
+          "reference": "https://cdn.22duck.cn/images/playground/charx/charx_image9.jpeg?v=32&presetVersion=20261030",
+          "thumb": "https://cdn.22duck.cn/images/playground/charx/charx_image9.jpeg?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+        },
+        {
+          "name": "3D牛来",
+          "prompt": "视频中角色替换成参考图中角色",
+          "reference": "https://cdn.22duck.cn/images/playground/charx/charx_image10.png?v=32&presetVersion=20261030",
+          "thumb": "https://cdn.22duck.cn/images/playground/charx/charx_image10.png?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+        },
+        {
+          "name": "商务奶蛙",
+          "prompt": "视频中角色替换成参考图中角色",
+          "reference": "https://cdn.22duck.cn/images/playground/charx/charx_image11.png?v=32&presetVersion=20261030",
+          "thumb": "https://cdn.22duck.cn/images/playground/charx/charx_image11.png?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+        },
+        {
+          "name": "3D奶蛙",
+          "prompt": "视频中角色替换成参考图中角色",
+          "reference": "https://cdn.22duck.cn/images/playground/charx/charx_real_image12.png?v=32&presetVersion=20261030",
+          "thumb": "https://cdn.22duck.cn/images/playground/charx/charx_real_image12.png?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+        },
+        {
+          "name": "天选牛马",
+          "prompt": "视频中角色替换成参考图中角色",
+          "reference": "https://cdn.22duck.cn/images/playground/charx/charx_image13.jpeg?v=32&presetVersion=20261030",
+          "thumb": "https://cdn.22duck.cn/images/playground/charx/charx_image13.jpeg?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+        },
+        {
+          "name": "机甲少女",
+          "prompt": "视频中角色替换成参考图中角色",
+          "reference": "https://cdn.22duck.cn/images/playground/charx/charx_image14.png?v=32&presetVersion=20261030",
+          "thumb": "https://cdn.22duck.cn/images/playground/charx/charx_image14.png?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+        },
+        {
+          "name": "机甲战士",
+          "prompt": "视频中角色替换成参考图中角色",
+          "reference": "https://cdn.22duck.cn/images/playground/charx/charx_real_image15.jpeg?v=32&presetVersion=20261030",
+          "thumb": "https://cdn.22duck.cn/images/playground/charx/charx_real_image15.jpeg?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+        },
+        {
+          "name": "人形机器",
+          "prompt": "视频中角色替换成参考图中角色",
+          "reference": "https://cdn.22duck.cn/images/playground/charx/charx_image16.png?v=32&presetVersion=20261030",
+          "thumb": "https://cdn.22duck.cn/images/playground/charx/charx_image16.png?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+        },
+        {
+          "name": "特战士兵",
+          "prompt": "视频中角色替换成参考图中角色",
+          "reference": "https://cdn.22duck.cn/images/playground/charx/charx_real_image17.jpeg?v=32&presetVersion=20261030",
+          "thumb": "https://cdn.22duck.cn/images/playground/charx/charx_real_image17.jpeg?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+        },
+        {
+          "name": "呆萌仓鼠",
+          "prompt": "视频中角色替换成参考图中角色",
+          "reference": "https://cdn.22duck.cn/images/playground/charx/charx_image18.png?v=32&presetVersion=20261030",
+          "thumb": "https://cdn.22duck.cn/images/playground/charx/charx_image18.png?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+        }
+      ],
+      "key": "charx",
+      "label": "角色替换",
+      "faceRestoration": false
+    },
+    {
+      "presets": [
+        {
+          "name": "粉色学院装",
+          "prompt": "视频中人物衣服替换成参考图中衣服",
+          "reference": "https://cdn.22duck.cn/images/playground/clothx/clothx_image1.png?v=32&presetVersion=20261030",
+          "thumb": "https://cdn.22duck.cn/images/playground/clothx/clothx_image1.png?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+        },
+        {
+          "name": "黑领学院装",
+          "prompt": "视频中人物衣服替换成参考图中衣服",
+          "reference": "https://cdn.22duck.cn/images/playground/clothx/clothx_image2.png?v=32&presetVersion=20261030",
+          "thumb": "https://cdn.22duck.cn/images/playground/clothx/clothx_image2.png?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+        },
+        {
+          "name": "黑白先锋装",
+          "prompt": "视频中人物衣服替换成参考图中衣服",
+          "reference": "https://cdn.22duck.cn/images/playground/clothx/clothx_real_image3.png?v=32&presetVersion=20261030",
+          "thumb": "https://cdn.22duck.cn/images/playground/clothx/clothx_real_image3.png?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+        },
+        {
+          "name": "棕色文艺装",
+          "prompt": "视频中人物衣服替换成参考图中衣服",
+          "reference": "https://cdn.22duck.cn/images/playground/clothx/clothx_real_image4.png?v=32&presetVersion=20261030",
+          "thumb": "https://cdn.22duck.cn/images/playground/clothx/clothx_real_image4.png?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+        },
+        {
+          "name": "银白仙侠袍",
+          "prompt": "视频中人物衣服替换成参考图中衣服",
+          "reference": "https://cdn.22duck.cn/images/playground/clothx/clothx_image5.png?v=32&presetVersion=20261030",
+          "thumb": "https://cdn.22duck.cn/images/playground/clothx/clothx_image5.png?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+        },
+        {
+          "name": "换上衣",
+          "prompt": "将参考图的上衣穿到视频人物身上，其他保持不变",
+          "reference": "https://cdn.22duck.cn/images/playground/clothx/clothx_image6.png?v=32&presetVersion=20261030",
+          "thumb": "https://cdn.22duck.cn/images/playground/clothx/clothx_image6.png?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+        },
+        {
+          "name": "换上衣",
+          "prompt": "将参考图的上衣穿到视频人物身上，其他保持不变",
+          "reference": "https://cdn.22duck.cn/images/playground/clothx/clothx_image7.png?v=32&presetVersion=20261030",
+          "thumb": "https://cdn.22duck.cn/images/playground/clothx/clothx_image7.png?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+        },
+        {
+          "name": "换下装",
+          "prompt": "将参考图的下装穿到视频人物身上，其他保持不变",
+          "reference": "https://cdn.22duck.cn/images/playground/clothx/clothx_image8.png?v=32&presetVersion=20261030",
+          "thumb": "https://cdn.22duck.cn/images/playground/clothx/clothx_image8.png?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+        },
+        {
+          "name": "换下装",
+          "prompt": "将参考图的下装穿到视频人物身上，其他保持不变",
+          "reference": "https://cdn.22duck.cn/images/playground/clothx/clothx_real_image9.png?v=32&presetVersion=20261030",
+          "thumb": "https://cdn.22duck.cn/images/playground/clothx/clothx_real_image9.png?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+        },
+        {
+          "name": "藏青水手装",
+          "prompt": "视频中人物衣服替换成参考图中衣服",
+          "reference": "https://cdn.22duck.cn/images/playground/clothx/clothx_real_image10.png?v=32&presetVersion=20261030",
+          "thumb": "https://cdn.22duck.cn/images/playground/clothx/clothx_real_image10.png?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+        },
+        {
+          "name": "棒球帽",
+          "prompt": "将参考图棒球帽应用到视频角色身上",
+          "reference": "https://cdn.22duck.cn/images/playground/clothx/clothx_image11.jpeg?v=32&presetVersion=20261030",
+          "thumb": "https://cdn.22duck.cn/images/playground/clothx/clothx_image11.jpeg?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+        },
+        {
+          "name": "墨镜",
+          "prompt": "将参考图眼镜应用到视频角色身上",
+          "reference": "https://cdn.22duck.cn/images/playground/clothx/clothx_image12.jpeg?v=32&presetVersion=20261030",
+          "thumb": "https://cdn.22duck.cn/images/playground/clothx/clothx_image12.jpeg?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+        }
+      ],
+      "key": "clothx",
+      "label": "虚拟试衣",
+      "faceRestoration": true
+    },
+    {
+      "presets": [
+        {
+          "name": "草地小牛",
+          "prompt": "参考图角色重现视频动作，角色全部外观细节保留，保留并使用参考图的背景。",
+          "reference": "https://cdn.22duck.cn/images/playground/vibex/vibex_real_image1.png?v=32&presetVersion=20261030",
+          "thumb": "https://cdn.22duck.cn/images/playground/vibex/vibex_real_image1.png?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+        },
+        {
+          "name": "写实人象",
+          "prompt": "参考图角色重现视频动作，角色全部外观细节保留，保留并使用参考图的背景。",
+          "reference": "https://cdn.22duck.cn/images/playground/vibex/vibex_real_image2.png?v=32&presetVersion=20261030",
+          "thumb": "https://cdn.22duck.cn/images/playground/vibex/vibex_real_image2.png?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+        },
+        {
+          "name": "地狱梗图",
+          "prompt": "参考图角色重现视频动作，角色全部外观细节保留，保留并使用参考图的背景。",
+          "reference": "https://cdn.22duck.cn/images/playground/vibex/vibex_real_image3.png?v=32&presetVersion=20261030",
+          "thumb": "https://cdn.22duck.cn/images/playground/vibex/vibex_real_image3.png?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+        },
+        {
+          "name": "战队特摄",
+          "prompt": "参考图角色重现视频动作，角色全部外观细节保留，保留并使用参考图的背景。",
+          "reference": "https://cdn.22duck.cn/images/playground/vibex/vibex_real_image4.png?v=32&presetVersion=20261030",
+          "thumb": "https://cdn.22duck.cn/images/playground/vibex/vibex_real_image4.png?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+        },
+        {
+          "name": "写实动物",
+          "prompt": "参考图角色重现视频动作，角色全部外观细节保留，保留并使用参考图的背景。",
+          "reference": "https://cdn.22duck.cn/images/playground/vibex/vibex_real_image5.png?v=32&presetVersion=20261030",
+          "thumb": "https://cdn.22duck.cn/images/playground/vibex/vibex_real_image5.png?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+        },
+        {
+          "name": "3D卡通",
+          "prompt": "参考图角色重现视频动作，角色全部外观细节保留，保留并使用参考图的背景。",
+          "reference": "https://cdn.22duck.cn/images/playground/vibex/vibex_real_image6.png?v=32&presetVersion=20261030",
+          "thumb": "https://cdn.22duck.cn/images/playground/vibex/vibex_real_image6.png?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+        },
+        {
+          "name": "潮玩人偶",
+          "prompt": "参考图角色重现视频动作，角色全部外观细节保留，保留并使用参考图的背景。",
+          "reference": "https://cdn.22duck.cn/images/playground/vibex/vibex_real_image7.png?v=32&presetVersion=20261030",
+          "thumb": "https://cdn.22duck.cn/images/playground/vibex/vibex_real_image7.png?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+        },
+        {
+          "name": "超现实风",
+          "prompt": "参考图角色重现视频动作，角色全部外观细节保留，保留并使用参考图的背景。",
+          "reference": "https://cdn.22duck.cn/images/playground/vibex/vibex_real_image8.png?v=32&presetVersion=20261030",
+          "thumb": "https://cdn.22duck.cn/images/playground/vibex/vibex_real_image8.png?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+        }
+      ],
+      "key": "vibex",
+      "label": "风格迁移",
+      "faceRestoration": false
+    },
+    {
+      "presets": [
+        {
+          "name": "小狗在肩",
+          "prompt": "召唤一只小狗到人的肩膀上"
+        },
+        {
+          "name": "小鼠在肩",
+          "prompt": "召唤一只小老鼠到人物肩膀上"
+        },
+        {
+          "name": "企鹅玩偶",
+          "prompt": "召唤新增任务：保留原视频中已有的主体，额外加入参考图中的主体，不替换任何原有主体。把参考图的小动物召唤到视频人物的肩膀上",
+          "reference": "https://cdn.22duck.cn/images/playground/dimx/dimx_image3.png?v=32&presetVersion=20261030",
+          "thumb": "https://cdn.22duck.cn/images/playground/dimx/dimx_image3.png?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+        },
+        {
+          "name": "小兔在肩",
+          "prompt": "召唤新增任务：保留原视频中已有的主体，额外加入参考图中的主体，不替换任何原有主体。把参考图的小动物召唤到视频人物的肩膀上",
+          "reference": "https://cdn.22duck.cn/images/playground/dimx/dimx_image4.png?v=32&presetVersion=20261030",
+          "thumb": "https://cdn.22duck.cn/images/playground/dimx/dimx_image4.png?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+        },
+        {
+          "name": "奶白小兔",
+          "prompt": "召唤新增任务：保留原视频中已有的主体，额外加入参考图中的主体，不替换任何原有主体。把参考图的小动物召唤到视频人物的肩膀上",
+          "reference": "https://cdn.22duck.cn/images/playground/dimx/dimx_image5.png?v=32&presetVersion=20261030",
+          "thumb": "https://cdn.22duck.cn/images/playground/dimx/dimx_image5.png?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+        },
+        {
+          "name": "奶兔",
+          "prompt": "召唤新增任务：保留原视频中已有的主体，额外加入参考图中的主体，不替换任何原有主体。把参考图的小动物召唤到视频人物的肩膀上",
+          "reference": "https://cdn.22duck.cn/images/playground/dimx/dimx_image6.png?v=32&presetVersion=20261030",
+          "thumb": "https://cdn.22duck.cn/images/playground/dimx/dimx_image6.png?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+        },
+        {
+          "name": "奶牛玩偶",
+          "prompt": "召唤新增任务：保留原视频中已有的主体，额外加入参考图中的主体，不替换任何原有主体。把参考图的小动物召唤到视频人物的肩膀上",
+          "reference": "https://cdn.22duck.cn/images/playground/dimx/dimx_image7.png?v=32&presetVersion=20261030",
+          "thumb": "https://cdn.22duck.cn/images/playground/dimx/dimx_image7.png?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+        },
+        {
+          "name": "hello Kitty",
+          "prompt": "召唤新增任务：保留原视频中已有的主体，额外加入参考图中的主体，不替换任何原有主体。把参考图的小动物召唤到视频人物的肩膀上",
+          "reference": "https://cdn.22duck.cn/images/playground/dimx/dimx_image8.png?v=32&presetVersion=20261030",
+          "thumb": "https://cdn.22duck.cn/images/playground/dimx/dimx_image8.png?v=32&presetVersion=20261030&imageMogr2/crop/256x256/gravity/center/format/webp/quality/90"
+        }
+      ],
+      "key": "dimx",
+      "label": "虚拟召唤",
+      "faceRestoration": false
+    }
+  ],
+  "models": [
+    {
+      "id": "x2.2",
+      "label": "x2.2",
+      "hint": "旗舰模型 · 全能通用"
+    },
+    {
+      "id": "x2.2-flash",
+      "label": "x2.2-flash",
+      "hint": "轻量旗舰 · 超高性价比"
+    },
+    {
+      "id": "x2.1",
+      "label": "x2.1",
+      "hint": "比 2.0 更高画质"
+    },
+    {
+      "id": "x2.0",
+      "label": "x2.0",
+      "hint": "上一代模型"
+    },
+    {
+      "id": "x2.1-flash",
+      "label": "x2.1-flash",
+      "hint": "轻量版 · 更高性价比"
+    }
+  ]
+}
